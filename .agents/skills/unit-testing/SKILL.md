@@ -23,8 +23,8 @@ Write unit tests for the reusable Gherkin step handlers defined in `src/pytest_j
    - `_constants.py` — `AgentStatus`, `WorkloadStatus`, flag names, status capture group patterns.
     - `errors.py` — Custom exception classes (`AppNotFoundError`, `ModelNotFoundError`, `TooManyDeployedAppsError`, `WaitError`).
    - `tests/unit/helpers.py` — Mock data builders: `make_status_json`, `make_app_with_relation`, `make_app_without_relation`, `make_task_json`.
-   - `tests/unit/constants.py` — Path constants only: `REUSABLE_GIVEN_STEP_TESTS`, `REUSABLE_WHEN_STEP_TESTS`, `REUSABLE_THEN_STEP_TESTS`, `MODEL_SUFFIX`.
-   - `tests/unit/conftest.py` — Shared fixtures: `mock_subprocess_run`, `mock_status_json`, `_mock_secrets_token_hex`.
+   - `tests/unit/constants.py` — Path constants only: `REUSABLE_GIVEN_STEP_TESTS`, `REUSABLE_WHEN_STEP_TESTS`, `REUSABLE_THEN_STEP_TESTS`.
+   - `tests/unit/conftest.py` — Shared fixtures: `mock_subprocess_run`, `mock_status_json`.
 
 4. **Add scenarios to the feature file** — Each `@scenario` test needs a corresponding scenario in `tests/unit/features/<keyword>.feature`. Use a `Background:` section when all scenarios share a common setup step (for example, `Given I add model 'test'`). Name scenarios descriptively.
 
@@ -46,7 +46,6 @@ from pytest_bdd import scenario
 from jubilant import Task
 
 from constants import (
-    MODEL_SUFFIX,
     REUSABLE_<KEYWORD>_STEP_TESTS,
 )
 from helpers import (
@@ -117,10 +116,6 @@ A function-scoped fixture from `conftest.py` that patches `subprocess.run`. Beca
 ### `mock_status_json` (conftest.py)
 
 A function-scoped fixture from `conftest.py` that configures `mock_subprocess_run.return_value` with a default valid `juju status --format json` payload. The default payload contains a single `slurmctld` app with a relation to `slurmd`. Tests that need a different payload should reconfigure `mock_subprocess_run.return_value.stdout` after using this fixture.
-
-### `_mock_secrets_token_hex` (conftest.py)
-
-A session-scoped autouse fixture that mocks `secrets.token_hex` to return `MODEL_SUFFIX` (`"xyz123"`). This ensures model names in unit tests are deterministic.
 
 ### `pytest_configure` (conftest.py)
 
@@ -403,7 +398,7 @@ with pytest.raises((AssertionError, ModelNotFoundError)):
 - DO use order-invariant assertions (`.index()` for flag values, membership checks for positional values) instead of hardcoded positional indices when the command includes optional clauses.
 - DO use the `stack` public API: `len()`, `peek()`, `is_empty()`, `push()`, `pop()`.
 - DO use the `helpers.py` functions (`make_status_json`, `make_app_with_relation`, `make_app_without_relation`, `make_task_json`) for constructing mock data.
-- DO use `constants.py` only for path constants and `MODEL_SUFFIX`.
+- DO use `constants.py` only for path constants.
 - DO import `Context` from `pytest_jubilant_bdd` (the public package), not from `pytest_jubilant_bdd._context`.
 - DO add a `Notes:` section to docstrings explaining any workarounds or design decisions.
 - DO use `monkeypatch` for environment variable manipulation.

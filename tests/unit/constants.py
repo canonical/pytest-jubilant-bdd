@@ -23,5 +23,3 @@ FEATURE_DIR = ROOT_DIR / "features"
 REUSABLE_GIVEN_STEP_TESTS = str(FEATURE_DIR / "given.feature")
 REUSABLE_THEN_STEP_TESTS = str(FEATURE_DIR / "then.feature")
 REUSABLE_WHEN_STEP_TESTS = str(FEATURE_DIR / "when.feature")
-
-MODEL_SUFFIX = "xyz123"

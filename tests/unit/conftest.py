@@ -15,23 +15,11 @@
 
 """Configure unit tests for ``pytest-jubilant-bdd``."""
 
-from collections.abc import Iterator
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
-from constants import MODEL_SUFFIX
 from helpers import make_app_with_relation, make_status_json
 from pytest_mock import MockerFixture
-
-
-@pytest.fixture(scope="session", autouse=True)
-def _mock_secrets_token_hex() -> Iterator[None]:
-    """Mock `secrets.token_hex` for a test session.
-
-    This mock allows created models in the unit tests to have deterministic names.
-    """
-    with patch("secrets.token_hex", return_value=MODEL_SUFFIX):
-        yield
 
 
 @pytest.fixture(scope="function")
