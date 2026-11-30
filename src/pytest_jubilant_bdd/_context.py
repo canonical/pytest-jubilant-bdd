@@ -14,7 +14,6 @@
 
 """Track and control behavior-driven development (BDD) testing contexts."""
 
-import secrets
 import time
 from collections import deque
 from collections.abc import Callable, Iterable, Iterator, Mapping
@@ -79,23 +78,10 @@ class stack[T]:  # noqa N802
 
 
 class ModelMapping(Mapping[str, Juju]):
-    """Track models in a testing context.
+    """Track models in a testing context."""
 
-    Args:
-        suffix:
-            Common suffix shared by all models in a testing context.
-            This value is used to ensure that there are no conflicts between models in the
-            testing context and models that already exist in the current cloud/controller.
-    """
-
-    def __init__(self, *, suffix: str | None = None) -> None:
+    def __init__(self) -> None:
         self._data: dict[str, Juju] = {}
-        self._suffix = suffix if suffix else secrets.token_hex(4)
-
-    @property
-    def suffix(self) -> str:
-        """Get the common suffix used by all models in this mapping."""
-        return self._suffix
 
     def add(self, model: str) -> None:
         """Add a new model to testing context.
@@ -104,11 +90,10 @@ class ModelMapping(Mapping[str, Juju]):
             model: Name of the new model.
         """
         juju = Juju()
-        name = f"{model}-{self._suffix}"
 
-        juju.add_model(name)
+        juju.add_model(model)
 
-        self._data[name] = juju
+        self._data[model] = juju
 
     def destroy(self, *models: str, **kwargs: Any) -> None:
         """Destroy model(s) in the testing context.
@@ -134,17 +119,11 @@ class ModelMapping(Mapping[str, Juju]):
         if not isinstance(key, str):
             return False
 
-        return (
-            f"{key}-{self._suffix}" if not key.endswith(f"-{self._suffix}") else key
-        ) in self._data
+        return key in self._data
 
     def __getitem__(self, model: str, /) -> Juju:  # noqa D105
         try:
-            # Append `_suffix` to `model` if it's not provided. If the common suffix is already
-            # present in `model`, do not append `_suffix` to prevent an inaccurate model lookup.
-            return self._data[
-                f"{model}-{self._suffix}" if not model.endswith(f"-{self._suffix}") else model
-            ]
+            return self._data[model]
         except KeyError:
             raise ModelNotFoundError(
                 f"Model '{model}' not found. "
@@ -193,11 +172,7 @@ class Context:
             return
 
         _ = self.models[value]  # Assert that the default model exists.
-        self._default_model = (
-            f"{value}-{self.models.suffix}"
-            if not value.endswith(f"-{self.models.suffix}")
-            else value
-        )
+        self._default_model = value
 
     def get_juju(self, model: str | None = None) -> Juju:
         """Get a Juju CLI harness.

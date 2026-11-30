@@ -23,7 +23,7 @@ from typing import cast
 from unittest.mock import MagicMock
 
 import pytest
-from constants import MODEL_SUFFIX, REUSABLE_GIVEN_STEP_TESTS
+from constants import REUSABLE_GIVEN_STEP_TESTS
 from helpers import make_app_without_relation, make_status_json
 from pyfakefs.fake_filesystem import FakeFilesystem
 from pytest_bdd import scenario
@@ -164,7 +164,7 @@ class TestAddModel:
     @scenario(REUSABLE_GIVEN_STEP_TESTS, "Add model")
     def test_required(context: Context, mock_subprocess_run: MagicMock) -> None:
         """Test ``add_model`` with only the required clause."""
-        model = f"test-{MODEL_SUFFIX}"
+        model = "test"
 
         assert mock_subprocess_run.call_args[0][0] == [
             "juju",
@@ -198,7 +198,7 @@ class TestAddModel:
             "juju",
             "model-config",
             "--model",
-            f"test-{MODEL_SUFFIX}",
+            "test",
             "cloudinit-userdata=ppa: slurm-wlm",
         ]
 
@@ -245,7 +245,7 @@ class TestAddModel:
     @scenario(REUSABLE_GIVEN_STEP_TESTS, "Add model with constraints")
     def test_with_constraints(context: Context, mock_subprocess_run: MagicMock) -> None:
         """Test ``add_model`` with the optional constraints clause."""
-        model = f"test-{MODEL_SUFFIX}"
+        model = "test"
 
         assert model in context.models
         set_model_constraints_calls = [
@@ -277,7 +277,7 @@ class TestAddModel:
 
         add_model(context, "test", "arch={arch} mem=4G")
 
-        model = f"test-{MODEL_SUFFIX}"
+        model = "test"
 
         assert model in context.models
         set_model_constraints_calls = [
@@ -361,7 +361,7 @@ class TestAddUnit:
             "juju",
             "add-unit",
             "--model",
-            f"test-{MODEL_SUFFIX}",
+            "test",
             "slurmctld",
             "--num-units",
             "2",
@@ -393,7 +393,7 @@ class TestAddMachine:
             "juju",
             "add-machine",
             "--model",
-            f"test-{MODEL_SUFFIX}",
+            "test",
             "lxd:25",
             "--base",
             "ubuntu@24.04",
@@ -440,7 +440,7 @@ class TestAddStorage:
             "juju",
             "add-storage",
             "--model",
-            f"test-{MODEL_SUFFIX}",
+            "test",
             "lustre-server/1",
             "ost=loop,3,1G",
         ]
@@ -473,7 +473,7 @@ class TestRemoveUnit:
             "juju",
             "remove-unit",
             "--model",
-            f"test-{MODEL_SUFFIX}",
+            "test",
             "--no-prompt",
             "slurmctld/0",
             "slurmctld/1",
@@ -512,7 +512,7 @@ class TestRemoveStorage:
             "juju",
             "remove-storage",
             "--model",
-            f"test-{MODEL_SUFFIX}",
+            "test",
             "ost/0",
             "ost/1",
             "ost/2",
@@ -552,7 +552,7 @@ class TestRemoveApplication:
             "juju",
             "remove-application",
             "--model",
-            f"test-{MODEL_SUFFIX}",
+            "test",
             "--no-prompt",
             "slurmctld",
             "slurmd",
@@ -591,7 +591,7 @@ class TestRemoveApplication:
             "juju",
             "remove-application",
             "--model",
-            f"test-{MODEL_SUFFIX}",
+            "test",
             "--no-prompt",
             "slurmd",
             "slurmctld",
@@ -699,7 +699,7 @@ class TestDeploy:
             "juju",
             "deploy",
             "--model",
-            f"test-{MODEL_SUFFIX}",
+            "test",
             "slurmctld",
             "controller",
             "--base",
@@ -725,7 +725,7 @@ class TestDeploy:
             "--to",
             "0,1,2",
         ]
-        assert f"test-{MODEL_SUFFIX}" in context.models
+        assert "test" in context.models
 
 
 class TestDeployLocal:
@@ -750,7 +750,7 @@ class TestDeployLocal:
             "juju",
             "deploy",
             "--model",
-            f"test-{MODEL_SUFFIX}",
+            "test",
             fake_charm_file,
             "controller",
             "--base",
@@ -828,7 +828,7 @@ class TestCreateOffer:
         assert mock_subprocess_run.call_args[0][0] == [
             "juju",
             "offer",
-            f"test-{MODEL_SUFFIX}.mysql:db",
+            "test.mysql:db",
             "mysql-offer",
         ]
 
@@ -859,7 +859,7 @@ class TestConsumeOffer:
             "juju",
             "consume",
             "--model",
-            f"test-{MODEL_SUFFIX}",
+            "test",
             "othermodel.mysql",
             "sql",
         ]
@@ -892,7 +892,7 @@ class TestIntegrate:
             "juju",
             "integrate",
             "--model",
-            f"test-{MODEL_SUFFIX}",
+            "test",
             "slurmctld",
             "slurmd",
         ]
@@ -925,7 +925,7 @@ class TestDisintegrate:
             "juju",
             "remove-relation",
             "--model",
-            f"test-{MODEL_SUFFIX}",
+            "test",
             "slurmctld",
             "slurmd",
         ]
@@ -943,7 +943,7 @@ class TestModelExists:
     @scenario(REUSABLE_GIVEN_STEP_TESTS, "Model exists")
     def test_when_model_exists(context: Context, mock_subprocess_run: MagicMock) -> None:
         """Test ``model_exists`` when the model is present in the context."""
-        assert f"test-{MODEL_SUFFIX}" in context.models
+        assert "test" in context.models
 
     def test_raises_when_missing(self, context: Context) -> None:
         """``model_exists`` raises an ``AssertionError`` when the model is absent."""
@@ -1175,7 +1175,7 @@ class TestAppExists:
         # Remove the extra model from the session-scoped context so later tests
         # that resolve app names across all tracked models do not see
         # 'slurmctld' as ambiguous. `ModelMapping` exposes no public removal API.
-        context.models._data.pop(f"test2-{context.models.suffix}")
+        context.models._data.pop("test2")
 
 
 class TestUnitExists:
@@ -1421,7 +1421,7 @@ class TestResetAppConfig:
             "juju",
             "config",
             "--model",
-            f"test2-{MODEL_SUFFIX}",
+            "test2",
             "slurmctld",
             "--reset",
             "debug",
@@ -1455,7 +1455,7 @@ class TestSetAppConfig:
             "juju",
             "config",
             "--model",
-            f"test2-{MODEL_SUFFIX}",
+            "test2",
             "slurmctld",
             "debug=true",
         ]
@@ -1483,7 +1483,7 @@ class TestSetModelConfig:
             "juju",
             "model-config",
             "--model",
-            f"test-{MODEL_SUFFIX}",
+            "test",
             "update-status-hook-interval=10s",
         ]
 
@@ -1520,7 +1520,7 @@ class TestSetModelConfig:
             "juju",
             "model-config",
             "--model",
-            f"test-{MODEL_SUFFIX}",
+            "test",
             f"cloudinit-userdata={cloudinit_content}",
         ]
 
@@ -1559,7 +1559,7 @@ class TestResetModelConfig:
             "juju",
             "model-config",
             "--model",
-            f"test-{MODEL_SUFFIX}",
+            "test",
             "--reset",
             "update-status-hook-interval",
         ]
@@ -1577,7 +1577,7 @@ class TestSwitchModel:
     @scenario(REUSABLE_GIVEN_STEP_TESTS, "Switch model")
     def test_required(context: Context, mock_subprocess_run: MagicMock) -> None:
         """Test ``switch_model`` with the required clause."""
-        assert context.default_model == f"test-{MODEL_SUFFIX}"
+        assert context.default_model == "test"
 
     def test_raises_when_model_missing(self, context: Context) -> None:
         """``switch_model`` raises when the model is not in the context."""

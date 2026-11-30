@@ -19,7 +19,7 @@ import subprocess
 from unittest.mock import MagicMock
 
 import pytest
-from constants import MODEL_SUFFIX, REUSABLE_WHEN_STEP_TESTS
+from constants import REUSABLE_WHEN_STEP_TESTS
 from helpers import make_task_json
 from jubilant import Task
 from pyfakefs.fake_filesystem import FakeFilesystem
@@ -134,7 +134,7 @@ class TestRunAction:
         for call, unit in zip(run_calls, ["slurmctld/0", "slurmctld/1", "slurmctld/2"]):
             assert unit in call.args[0]
             assert "--model" in call.args[0]
-            assert f"test-{MODEL_SUFFIX}" in call.args[0]
+            assert "test" in call.args[0]
             assert "--params" in call.args[0]
             wait_idx = call.args[0].index("--wait")
             assert call.args[0][wait_idx + 1] == "45.0s"
@@ -191,7 +191,7 @@ class TestRunExec:
         for call, unit in zip(exec_calls, ["slurmd/0", "slurmd/1", "slurmd/2"]):
             assert unit in call.args[0]
             assert "--model" in call.args[0]
-            assert f"test-{MODEL_SUFFIX}" in call.args[0]
+            assert "test" in call.args[0]
             assert "--unit" in call.args[0]
             wait_idx = call.args[0].index("--wait")
             assert call.args[0][wait_idx + 1] == "45.0s"
@@ -212,7 +212,7 @@ class TestRunExec:
         call_args = exec_calls[0].args[0]
         assert call_args[-2:] == ["--", "sudo -u nobody sh -c 'cat /etc/shadow'"]
         assert "--model" in call_args
-        assert f"test-{MODEL_SUFFIX}" in call_args
+        assert "test" in call_args
         wait_idx = call_args.index("--wait")
         assert call_args[wait_idx + 1] == "45.0s"
 
@@ -276,7 +276,7 @@ class TestRunSSH:
 
         call_args = ssh_calls[0].args[0]
         assert "--model" in call_args
-        assert f"test-{MODEL_SUFFIX}" in call_args
+        assert "test" in call_args
         assert call_args[-2:] == ["slurmctld/0", "sudo -u nobody sh -c hostname"]
 
         assert ssh_calls[0].kwargs["timeout"] == 45.0
@@ -319,7 +319,7 @@ class TestScpPush:
             "juju",
             "scp",
             "--model",
-            f"test-{MODEL_SUFFIX}",
+            "test",
             "--",
             "-r",
             fake_source_file,
@@ -382,7 +382,7 @@ class TestScpPull:
             "juju",
             "scp",
             "--model",
-            f"test-{MODEL_SUFFIX}",
+            "test",
             "--",
             "-r",
             "login/0:/home/ubuntu/sbatch_sleep_job.sh",

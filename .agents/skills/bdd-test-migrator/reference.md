@@ -291,7 +291,7 @@ lands in the YAML test plan; the right column shows the BDD equivalent
 
 | Existing jubilant pattern | Plan placement | BDD equivalent |
 |---|---|---|
-| `juju.add_model(...)` / `jubilant.temp_model()` | `background` or inline in `scenarios` | `Given I add model '{name}'` — the framework suffixes the real model name. Does **not** switch the active model: follow with `Given I switch to model '{model}'` if later steps omit `in model '{model}'` clauses. |
+| `juju.add_model(...)` / `jubilant.temp_model()` | `background` or inline in `scenarios` | `Given I add model '{name}'` — the model name is used exactly, matching the real Juju model name. Does **not** switch the active model: follow with `Given I switch to model '{model}'` if later steps omit `in model '{model}'` clauses. |
 | `juju.deploy("charm", "app")` (Charmhub) | `scenarios[i]` steps | `Given I deploy '{app}' [from channel '{channel}'] [on base '{base}'] [with '{n}' units]` |
 | `juju.deploy(local_charm, "app")` | `scenarios[i]` steps | `Given I deploy '{app}' from a local charm [located at '{path}']` — or set the `<APP>_CHARM_PATH` environment variable |
 | `juju.integrate("a", "b")` | `scenarios[i]` steps | `Given I integrate '{a}' with '{b}'` |
