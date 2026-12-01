@@ -22,6 +22,8 @@ This skill covers implementing a new reusable Gherkin step handler in `src/pytes
 
 All reusable step handlers live in `src/pytest_jubilant_bdd/_main.py`. The module is organized into three sections: **Given** steps (setup and context building), **When** steps (actions), and **Checkpoint** steps (attestation and verification, registered for `given`, `when`, and `then` alike — see *Checkpoint handlers* below). Each handler is decorated with `@given`, `@when`, or `@then` from `pytest_bdd` — or with all three at once for checkpoint handlers — and accepts a `context: Context` parameter as its first argument.
 
+Before a step reaches its handler, the `pytest_bdd_before_step` hook (also in `_main.py`) substitutes `$runtime.juju_architecture` in the step text with the test runtime's Juju architecture (`amd64` or `arm64`) using `StepTemplate` from `_parsers.py`. Handlers never detect the runtime architecture themselves — feature files inline the placeholder where the value is needed (for example `with constraints 'arch=$runtime.juju_architecture'`), and the handler receives the already-substituted text.
+
 The handler's step pattern determines which parser to use. Three options exist:
 
 | Parser | How to invoke | When to use |

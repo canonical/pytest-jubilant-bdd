@@ -80,7 +80,6 @@ handler is registered under.
 | Step phrasing | Handler | Stanzas |
 |---------------|---------|---------|
 | `I add model '{model}' [with constraints '{constraints}']` | `add_model` | Given |
-| `I store the host architecture as '{arch}'` | `store_host_architecture` | Given |
 | `I add '{n}' unit[s] to app '{app}' [in model '{model}']` | `add_unit` | Given, When |
 | `I add [a|'{n}'] machine[s] [to '{target}'] [(that )?use[s] base '{base}'] [with constraints '{constraints}'] [with disks '{disks}'] [in model '{model}']` | `add_machine` | Given |
 | `I add storage '{storage}' to unit '{unit}' [from pool '{pool}'] [of size '{size}'] [with '{count}' instance[s]] [in model '{model}']` | `add_storage` | Given |
@@ -171,9 +170,6 @@ Notes:
   directives of the form `name=directive` (for example `'data=1G'` or
   `'osd-standalone=loop,2G,3'`).
 - `add_machine` cannot be used with Kubernetes clouds.
-- `store_host_architecture` maps `platform.machine()` output to Juju
-  architecture names (`x86_64` → `amd64`, `aarch64` → `arm64`); unknown
-  values pass through lowercased with underscores replaced by hyphens.
 - `pack_charm` skips `charmcraft pack` when the `<APP>_CHARM_PATH`
   environment variable is set; `deploy_local` reads the same environment
   variable when `located at '{path}'` is omitted. When it does run,
@@ -200,6 +196,14 @@ Notes:
   `command_as_user` wraps a command as `sudo -u <user> sh -c <command>` so
   it runs as an unprivileged user; the rest are helpers for authoring
   custom steps.
+- **Runtime substitution.** Before each step is parsed, the plugin
+  substitutes `$runtime.juju_architecture` (braced form
+  `${runtime.juju_architecture}` also works) in the step text with the test
+  runtime's Juju architecture — `amd64` or `arm64`, detected from
+  `platform.machine()`. Use it for architecture-dependent values, for
+  example `Given I add model 'test' with constraints
+  'arch=$runtime.juju_architecture'`. Write a literal `$` in step text as
+  `$$`.
 - **The `context` fixture** (session-scoped, provided by the plugin) yields
   a `Context` object. It replaces a hand-rolled `juju` fixture — do **not**
   define a `juju` fixture in the charm repo's `conftest.py`.
@@ -476,6 +480,7 @@ The essentials:
 | `context.get_apps(*apps, model=...)` | Batch `get_app` — requested apps (or every app) as a dict. |
 | `context.get_unit(unit, model=...)` | `UnitStatus` from `juju status`. |
 | `context.get_units(*units, model=...)` | Batch `get_unit` — requested units (or every unit) as a dict. |
+| `context.runtime` | `RuntimeInfo` — test runtime environment info. `context.runtime.juju_architecture` is the runtime's Juju architecture (`amd64` or `arm64`). |
 | `context.action_results` | `stack[Task]` — results of `When I run action ...` |
 | `context.exec_results` | `stack[Task]` — results of `When I execute ...` |
 | `context.ssh_results` | `stack[str]` — stdout of `When I ssh into ... and I execute ...` |

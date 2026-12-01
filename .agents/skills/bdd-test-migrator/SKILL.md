@@ -305,10 +305,12 @@ status on your own initiative to make a suite pass.
 
 Use `Given I add model '<name>'` + `Given I switch to model '<name>'` for the
 default, and scope individual steps with `in model '<name>'` clauses. When a
-model needs Juju constraints (for example, `arch={arch}` on multi-architecture
+model needs Juju constraints (for example, `arch=amd64` on multi-architecture
 runners), use `Given I add model '<name>' with constraints '<constraints>'` —
-constraint values support `{name}` placeholders resolved from the scenario
-state. See the multi-model example in [examples.md](examples.md).
+the clause takes space-separated `k=v` pairs, and step text supports
+`$runtime.juju_architecture` substitution (resolved to `amd64` or `arm64`
+from the test runner before parsing). See the multi-model example in
+[examples.md](examples.md).
 
 ## Built-in step reference
 

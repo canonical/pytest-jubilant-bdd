@@ -15,12 +15,12 @@ Write unit tests for the reusable Gherkin step handlers defined in `src/pytest_j
 2. **Read the existing test file** — If a test file exists for the step type (for example, `test_given_steps.py`, `test_when_steps.py`, `test_then_steps.py`), read it to understand the existing patterns, fixtures, and conventions.
 
 3. **Read supporting source** — Understand the handler's dependencies:
-   - `_main.py` — `Context` fixture (session-scoped) and all step handlers. Note: `Context` is publicly exported from `pytest_jubilant_bdd`; use `from pytest_jubilant_bdd import Context`.
-   - `_context.py` — `Context` object, `ModelMapping`, `stack` class. Know the public API: `context.models`, `context.get_juju()`, `context.get_app()`, `context.wait()`, `context.action_results`, `context.exec_results`.
+   - `_main.py` — `Context` fixture (session-scoped), the `pytest_bdd_before_step` hook (runtime step-text substitution), and all step handlers. Note: `Context` is publicly exported from `pytest_jubilant_bdd`; use `from pytest_jubilant_bdd import Context`.
+   - `_context.py` — `Context` object, `ModelMapping`, `RuntimeInfo`, `stack` class. Know the public API: `context.models`, `context.get_juju()`, `context.get_app()`, `context.wait()`, `context.action_results`, `context.exec_results`, `context.runtime`.
    - `_core.py` — `cli` function for running host commands (for example `charmcraft pack`) with output streamed to the user's console by default; `cli` is publicly exported from `pytest_jubilant_bdd`.
-   - `_parsers.py` — `flexible` parser, `make_list`, `make_dict` converters, `%...%` block syntax.
+   - `_parsers.py` — `flexible` parser, `StepTemplate` runtime substitution, `make_list`, `make_dict` converters, `%...%` block syntax.
    - `_assertions.py` — `assertions.app`, `assertions.model`, `assertions.unit` assertion classes.
-   - `_constants.py` — `AgentStatus`, `WorkloadStatus`, flag names, status capture group patterns.
+   - `_constants.py` — `AgentStatus`, `WorkloadStatus`, `SupportedArchitectures`, flag names, status capture group patterns.
     - `errors.py` — Custom exception classes (`AppNotFoundError`, `ModelNotFoundError`, `TooManyDeployedAppsError`, `WaitError`).
    - `tests/unit/helpers.py` — Mock data builders: `make_status_json`, `make_app_with_relation`, `make_app_without_relation`, `make_task_json`.
    - `tests/unit/constants.py` — Path constants only: `REUSABLE_GIVEN_STEP_TESTS`, `REUSABLE_WHEN_STEP_TESTS`, `REUSABLE_THEN_STEP_TESTS`.
