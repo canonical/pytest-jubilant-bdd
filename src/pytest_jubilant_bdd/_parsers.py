@@ -14,10 +14,11 @@
 
 """Custom ``pytest-bdd`` parsers."""
 
-__all__ = ["flexible", "make_dict", "make_list", "make_storage_directive"]
+__all__ = ["StepTemplate", "flexible", "make_dict", "make_list", "make_storage_directive"]
 
 import ast
 import re
+from string import Template
 from typing import Any
 
 from pytest_bdd.parsers import StepParser
@@ -194,6 +195,20 @@ class flexible(StepParser):  # noqa N802
                 text,
             ),
         )
+
+
+class StepTemplate(Template):
+    """Substitute identifiers in steps before parsing with values evaluated at test runtime.
+
+    Examples:
+        >>> step = StepTemplate(
+        ...     "Given I add model 'test' with constraints 'arch=${runtime.juju_arch}'"
+        ... )
+        >>> step.substitute({"runtime.juju_arch": "amd64"})
+        ... # Given I add model 'test' with constraints 'arch=amd64'
+    """
+
+    idpattern = r"[a-z][_a-z0-9]*(?:\.[_a-z][_a-z0-9]*)*"
 
 
 def autocast(value: str) -> Any:

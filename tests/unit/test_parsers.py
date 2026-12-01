@@ -13,11 +13,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Unit tests for the ``flexible`` parser and step converters."""
+"""Unit tests for the ``flexible`` parser, ``StepTemplate`` runtime substitution, and step converters."""
 
 import pytest
 
 from pytest_jubilant_bdd import flexible, make_storage_directive
+
+# ruff: disable[SLF001]
+from pytest_jubilant_bdd._parsers import StepTemplate
 
 
 class TestFlexible:
@@ -106,6 +109,92 @@ class TestFlexible:
         result = parser.parse_arguments("I add machines on base 'ubuntu@24.04',")
 
         assert result is None
+
+
+class TestStepTemplate:
+    """Test the ``StepTemplate`` runtime step-text substitution parser."""
+
+    def test_substitutes_dotted_identifier(self) -> None:
+        """An unbraced dotted identifier is substituted with its mapped value."""
+        template = StepTemplate(
+            "Given I add model 'test' with constraints 'arch=$runtime.juju_architecture mem=4G'"
+        )
+
+        result = template.substitute({"runtime.juju_architecture": "amd64"})
+
+        assert result == "Given I add model 'test' with constraints 'arch=amd64 mem=4G'"
+
+    def test_substitutes_braced_dotted_identifier(self) -> None:
+        """A braced dotted identifier is substituted with its mapped value."""
+        template = StepTemplate(
+            "Given I add model 'test' with constraints 'arch=${runtime.juju_architecture}'"
+        )
+
+        result = template.substitute({"runtime.juju_architecture": "amd64"})
+
+        assert result == "Given I add model 'test' with constraints 'arch=amd64'"
+
+    def test_substitutes_multiple_identifiers(self) -> None:
+        """Every dotted identifier in the template is substituted."""
+        template = StepTemplate("arch=$runtime.juju_architecture on os=$runtime.os")
+
+        result = template.substitute(
+            {"runtime.juju_architecture": "amd64", "runtime.os": "ubuntu@24.04"}
+        )
+
+        assert result == "arch=amd64 on os=ubuntu@24.04"
+
+    def test_matches_dotted_identifier_as_single_unit(self) -> None:
+        """A dotted identifier is matched as one unit, not segment by segment.
+
+        Notes:
+            This distinguishes ``StepTemplate`` from ``string.Template``:
+            the stock ``idpattern`` stops at the first ``.``, so
+            ``$runtime.juju_architecture`` would substitute ``runtime``
+            and leave ``.juju_architecture`` as literal text.
+        """
+        template = StepTemplate("a=$runtime b=$runtime.juju_architecture")
+
+        result = template.substitute({"runtime": "RUNTIME", "runtime.juju_architecture": "amd64"})
+
+        assert result == "a=RUNTIME b=amd64"
+
+    def test_escapes_dollar_sign(self) -> None:
+        """``$$`` escapes to a literal ``$``."""
+        template = StepTemplate("cost is 5$$")
+
+        result = template.substitute({"runtime.juju_architecture": "amd64"})
+
+        assert result == "cost is 5$"
+
+    def test_safe_substitute_leaves_unmatched_identifiers_untouched(self) -> None:
+        """``safe_substitute`` leaves identifiers missing from the mapping as-is.
+
+        Notes:
+            The ``pytest_bdd_before_step`` hook in ``_main.py`` runs
+            ``safe_substitute`` on every step name, so step text that
+            contains shell variables (for example ``echo $HOME``) must
+            pass through unchanged.
+        """
+        template = StepTemplate("I execute 'echo $HOME && echo $path' on unit 'x'")
+
+        result = template.safe_substitute({"runtime.juju_architecture": "amd64"})
+
+        assert result == "I execute 'echo $HOME && echo $path' on unit 'x'"
+
+    def test_substitute_raises_for_unmatched_identifier(self) -> None:
+        """``substitute`` raises ``KeyError`` for an identifier not in the mapping.
+
+        Notes:
+            This pins why the ``pytest_bdd_before_step`` hook uses
+            ``safe_substitute`` rather than ``substitute``: step text may
+            legitimately contain ``$`` identifiers that have no runtime
+            mapping.
+        """
+        template = StepTemplate("I execute 'echo $home' on unit 'x'")
+
+        with pytest.raises(KeyError):
+            template.substitute({"runtime.juju_architecture": "amd64"})
 
 
 class TestMakeStorage:
