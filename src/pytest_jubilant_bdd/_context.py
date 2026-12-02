@@ -14,6 +14,7 @@
 
 """Track and control behavior-driven development (BDD) testing contexts."""
 
+import platform
 import time
 from collections import deque
 from collections.abc import Callable, Iterable, Iterator, Mapping
@@ -23,7 +24,7 @@ from typing import Any
 from jubilant import Juju, Task
 from jubilant.statustypes import AppStatus, UnitStatus
 
-from ._constants import DEFAULT_WAIT_TIMEOUT
+from ._constants import DEFAULT_WAIT_TIMEOUT, SupportedArchitectures
 from .errors import (
     AppNotFoundError,
     ModelNotFoundError,
@@ -137,6 +138,19 @@ class ModelMapping(Mapping[str, Juju]):
         return iter(self._data)
 
 
+@dataclass(frozen=True)
+class RuntimeInfo:
+    """Information about the runtime environment where a test session is running.
+
+    Attributes:
+        juju_architecture: The architecture of the test runtime as a Juju architecture constraint.
+    """
+
+    juju_architecture: SupportedArchitectures = field(
+        default_factory=lambda: _detect_juju_arch(), init=False
+    )
+
+
 @dataclass
 class Context:
     """Object to track and control a testing context.
@@ -145,6 +159,7 @@ class Context:
         wait_timeout:
             The default timeout for :meth:`wait` (in seconds)
             if that method's ``timeout`` parameter is not specified.
+        runtime: Information about the testing context's current runtime environment.
         action_results: Stack that tracks the results of ``juju run``.
         exec_results: Stack that tracks the results of ``juju exec``.
         scenario_state: Mutable mapping that tracks abitrary values between steps.
@@ -153,6 +168,7 @@ class Context:
     """
 
     wait_timeout: float = DEFAULT_WAIT_TIMEOUT
+    runtime: RuntimeInfo = field(default_factory=RuntimeInfo, init=False)
     action_results: stack[Task] = field(default_factory=lambda: stack[Task](), init=False)
     exec_results: stack[Task] = field(default_factory=lambda: stack[Task](), init=False)
     scenario_state: dict[str, Any] = field(default_factory=dict, init=False)
@@ -379,3 +395,21 @@ class Context:
 
         name = getattr(ready, "__qualname__", repr(ready))
         raise TimeoutError(f"Wait timed out for function '{name}' after {timeout}s")
+
+
+def _detect_juju_arch() -> SupportedArchitectures:
+    """Detect the architecture of the test runtime environment.
+
+    Returns:
+        The architecture of the test runtime environment as Juju architecture constraint.
+    """
+    detected_arch = platform.machine().lower()
+    arch_map: dict[str, SupportedArchitectures] = {"x86_64": "amd64", "aarch64": "arm64"}
+
+    try:
+        return arch_map[detected_arch]
+    except KeyError:
+        raise NotImplementedError(
+            f"Detected unsupported test runtime architecture: '{detected_arch}'. "
+            f"Supported architecture mapping: '{arch_map}'"
+        ) from None
