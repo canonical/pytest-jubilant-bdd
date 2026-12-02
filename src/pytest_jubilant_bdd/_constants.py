@@ -33,4 +33,4 @@ AGENT_STATUS_CAPTURE_GROUP = rf"(?P<status>{'|'.join(AGENT_STATUSES)})"
 WORKLOAD_STATUSES = list(get_args(WorkloadStatus.__value__))
 WORKLOAD_STATUS_CAPTURE_GROUP = rf"(?P<status>{'|'.join(WORKLOAD_STATUSES)})"
 
-type SupportedArchitectures = Literal["amd64", "arm64"]
+type SupportedArchitectures = Literal["amd64", "arm64", "riscv64", "ppc64el", "s390x"]
