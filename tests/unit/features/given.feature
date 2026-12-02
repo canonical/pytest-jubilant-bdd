@@ -2,7 +2,7 @@ Feature: Reusable `given` steps
   Scenario: Add model
     Given I add model 'test'
 
-  Scenario: Add model with constraints
+  Scenario: Add model with all optionals
     Given I add model 'test' with constraints 'arch=amd64 mem=4G'
 
   Scenario: Pack charm
@@ -185,9 +185,6 @@ Feature: Reusable `given` steps
     Given I add model 'test2'
     Given I deploy 'slurmctld' in model 'test2'
     Given I reset 'debug' for app 'slurmctld' in model 'test2'
-
-  Scenario: Store host architecture
-    Given I store the host architecture as 'arch'
 
   Scenario: Switch model
     Given I add model 'test'

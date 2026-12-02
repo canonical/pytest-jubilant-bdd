@@ -17,7 +17,7 @@
 
 import json
 import os
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from pathlib import Path
 from typing import cast
 from unittest.mock import MagicMock
@@ -56,7 +56,6 @@ from pytest_jubilant_bdd._main import (
     reset_model_config,
     set_app_config,
     set_model_config,
-    store_host_architecture,
     switch_model,
     unit_exists,
 )
@@ -174,6 +173,28 @@ class TestAddModel:
         ]
         assert model in context.models
 
+    @staticmethod
+    @scenario(REUSABLE_GIVEN_STEP_TESTS, "Add model with all optionals")
+    def test_with_optionals(context: Context, mock_subprocess_run: MagicMock) -> None:
+        """Test ``add_model`` with all optional clauses."""
+        model = "test"
+
+        assert model in context.models
+        set_model_constraints_calls = [
+            call
+            for call in mock_subprocess_run.call_args_list
+            if call.args[0] and call.args[0][1] == "set-model-constraints"
+        ]
+        assert len(set_model_constraints_calls) == 1
+        assert set_model_constraints_calls[0].args[0] == [
+            "juju",
+            "set-model-constraints",
+            "--model",
+            model,
+            "arch=amd64",
+            "mem=4G",
+        ]
+
     def test_cloudinit_userdata_is_set(
         self,
         context: Context,
@@ -186,7 +207,7 @@ class TestAddModel:
         fs.create_file("/tmp/cloudinit-userdata.yaml", contents="ppa: slurm-wlm")
         monkeypatch.setenv("TEST_MODEL_CLOUDINIT_USERDATA", cloudinit_userdata)
 
-        add_model(context, "test", None)
+        add_model(context, "test", {})
 
         model_config_calls = [
             call
@@ -215,7 +236,7 @@ class TestAddModel:
         fs.create_dir(bad_cloudinit_userdata)
         monkeypatch.setenv("TEST_MODEL_CLOUDINIT_USERDATA", bad_cloudinit_userdata)
 
-        add_model(context, "test", None)
+        add_model(context, "test", {})
 
         assert (
             "'TEST_MODEL_CLOUDINIT_USERDATA' is set but '/tmp/config' is not a file"
@@ -237,105 +258,9 @@ class TestAddModel:
         monkeypatch.setenv("TEST_MODEL_CLOUDINIT_USERDATA", bad_cloudinit_userdata)
         mocker.patch("pathlib.Path.read_text", side_effect=PermissionError())
 
-        add_model(context, "test", None)
+        add_model(context, "test", {})
 
         assert "failed to read '/tmp/cloudinit-userdata.yaml'" in caplog.messages
-
-    @staticmethod
-    @scenario(REUSABLE_GIVEN_STEP_TESTS, "Add model with constraints")
-    def test_with_constraints(context: Context, mock_subprocess_run: MagicMock) -> None:
-        """Test ``add_model`` with the optional constraints clause."""
-        model = "test"
-
-        assert model in context.models
-        set_model_constraints_calls = [
-            call
-            for call in mock_subprocess_run.call_args_list
-            if call.args[0] and call.args[0][1] == "set-model-constraints"
-        ]
-        assert len(set_model_constraints_calls) == 1
-        assert set_model_constraints_calls[0].args[0] == [
-            "juju",
-            "set-model-constraints",
-            "--model",
-            model,
-            "arch=amd64",
-            "mem=4G",
-        ]
-
-    def test_with_constraints_from_scenario_state(
-        self, context: Context, mock_subprocess_run: MagicMock
-    ) -> None:
-        """``add_model`` resolves constraint placeholders from the scenario state.
-
-        Notes:
-            This test calls the handler directly rather than via ``@scenario``
-            because the scenario state must be seeded before the handler runs,
-            and ``@scenario`` executes the Gherkin steps before the test body.
-        """
-        context.scenario_state["arch"] = "arm64"
-
-        add_model(context, "test", "arch={arch} mem=4G")
-
-        model = "test"
-
-        assert model in context.models
-        set_model_constraints_calls = [
-            call
-            for call in mock_subprocess_run.call_args_list
-            if call.args[0] and call.args[0][1] == "set-model-constraints"
-        ]
-        assert len(set_model_constraints_calls) == 1
-        assert set_model_constraints_calls[0].args[0] == [
-            "juju",
-            "set-model-constraints",
-            "--model",
-            model,
-            "arch=arm64",
-            "mem=4G",
-        ]
-
-    def test_raises_when_variable_missing(
-        self, context: Context, mock_subprocess_run: MagicMock
-    ) -> None:
-        """``add_model`` raises when a constraint placeholder is unresolved.
-
-        Notes:
-            This error path is tested by calling the handler directly rather
-            than via ``@scenario`` because ``@scenario`` runs the Gherkin
-            steps before the test body, so exceptions raised during step
-            execution cannot be caught with ``pytest.raises`` in the body.
-        """
-        with pytest.raises(ValueError, match="'cluster' not found in the scenario state"):
-            add_model(context, "test", "arch={cluster}")
-
-        add_model_calls = [
-            call
-            for call in mock_subprocess_run.call_args_list
-            if call.args[0] and call.args[0][1] == "add-model"
-        ]
-        assert len(add_model_calls) == 0
-
-    def test_raises_when_resolved_constraints_empty(
-        self, context: Context, mock_subprocess_run: MagicMock
-    ) -> None:
-        """``add_model`` raises when constraint resolution yields nothing.
-
-        Notes:
-            This error path is tested by calling the handler directly rather
-            than via ``@scenario`` because ``@scenario`` runs the Gherkin
-            steps before the test body, so exceptions raised during step
-            execution cannot be caught with ``pytest.raises`` in the body.
-        """
-        with pytest.raises(ValueError, match="Resolved constraints for model 'test' are empty"):
-            add_model(context, "test", "")
-
-        add_model_calls = [
-            call
-            for call in mock_subprocess_run.call_args_list
-            if call.args[0] and call.args[0][1] == "add-model"
-        ]
-        assert len(add_model_calls) == 0
 
 
 class TestAddUnit:
@@ -1583,51 +1508,3 @@ class TestSwitchModel:
         """``switch_model`` raises when the model is not in the context."""
         with pytest.raises(ModelNotFoundError, match="Model 'nonexistent' not found"):
             switch_model(context, "nonexistent")
-
-
-class TestStoreHostArchitecture:
-    """Test the ``store_host_architecture`` *Given* step handler."""
-
-    @pytest.fixture(autouse=True)
-    def _mock_machine(self, mocker: MockerFixture) -> None:
-        """Mock ``platform.machine`` for determinism across runner architectures."""
-        mocker.patch("pytest_jubilant_bdd._main.platform.machine", return_value="x86_64")
-
-    @pytest.fixture(autouse=True)
-    def _clear_scenario_state(self, context: Context) -> Iterator[None]:
-        """Clear the session-scoped scenario state before and after each test."""
-        context.scenario_state.clear()
-        yield
-        context.scenario_state.clear()
-
-    @staticmethod
-    @scenario(REUSABLE_GIVEN_STEP_TESTS, "Store host architecture")
-    def test_required(context: Context) -> None:
-        """Test ``store_host_architecture`` stores the mapped Juju architecture."""
-        # ``x86_64`` (from the autouse mock) maps to the Juju name ``amd64``.
-        assert context.scenario_state["arch"] == "amd64"
-
-    def test_maps_arm64(
-        self,
-        context: Context,
-        mocker: MockerFixture,
-    ) -> None:
-        """``store_host_architecture`` maps ``aarch64`` to the Juju name ``arm64``."""
-        mocker.patch("pytest_jubilant_bdd._main.platform.machine", return_value="aarch64")
-
-        store_host_architecture(context, "arch")
-
-        assert context.scenario_state["arch"] == "arm64"
-
-    def test_passthrough_unknown_machine(
-        self,
-        context: Context,
-        mocker: MockerFixture,
-    ) -> None:
-        """``store_host_architecture`` passes unknown machine values through normalized."""
-        mocker.patch("pytest_jubilant_bdd._main.platform.machine", return_value="RISCV64")
-
-        store_host_architecture(context, "arch")
-
-        # Unknown values are lowercased and underscore-normalized but not mapped.
-        assert context.scenario_state["arch"] == "riscv64"
