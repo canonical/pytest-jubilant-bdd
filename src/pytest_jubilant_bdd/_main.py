@@ -20,8 +20,6 @@ __all__ = ["Context"]
 import json
 import logging
 import os
-import platform
-import shlex
 import subprocess
 import time
 from collections.abc import Iterator, Mapping
@@ -31,6 +29,7 @@ from typing import Any, cast
 import pytest
 from jubilant import Juju, TaskError
 from pytest_bdd import given, parsers, then, when
+from pytest_bdd.parser import Step
 
 from ._assertions import assertions
 from ._constants import (
@@ -45,9 +44,9 @@ from ._constants import (
     AgentStatus,
     WorkloadStatus,
 )
-from ._context import Context
+from ._context import Context, RuntimeInfo
 from ._core import cli, command_as_user
-from ._parsers import flexible, make_dict, make_list, make_storage_directive
+from ._parsers import StepTemplate, flexible, make_dict, make_list, make_storage_directive
 from .errors import AppNotFoundError, TooManyDeployedAppsError, UnitNotFoundError
 
 logger = logging.getLogger("pytest-jubilant-bdd")
@@ -104,6 +103,23 @@ def context(request: pytest.FixtureRequest) -> Iterator[Context]:
 
 
 # ---
+# `pytest` hooks.
+# ---
+
+
+@pytest.hookimpl
+def pytest_bdd_before_step(step: Step) -> None:
+    """Process a step before its arguments are evaluated and its step function is called."""
+    runtime = RuntimeInfo()
+
+    substitutions = {"runtime.juju_architecture": runtime.juju_architecture}
+    content = StepTemplate(step.name).safe_substitute(substitutions)
+
+    logger.info('current step: "%s"', content)
+    step.name = content
+
+
+# ---
 # Gherkin step handlers.
 # ---
 
@@ -111,51 +127,21 @@ def context(request: pytest.FixtureRequest) -> Iterator[Context]:
 # Given steps - Setup and context building
 
 
-@given(flexible("I add model '{model}' [with constraints '{constraints}']"))
-def add_model(context: Context, model: str, constraints: str | None) -> None:
+@given(
+    flexible("I add model '{model}' [with constraints '{constraints}']"),
+    converters={"constraints": make_dict},
+)
+def add_model(context: Context, model: str, constraints: Mapping[str, Any]) -> None:
     """Add a new model.
 
-    The optional ``with constraints`` clause applies Juju constraints to the
-    model. Constraint values support ``{arch}`` format placeholders that are
-    resolved from the testing context's ``scenario_state`` mapping.
-
-    Args:
-        context: The testing context.
-        model: Name of the new model.
-        constraints: Juju constraints to apply to the model, if provided.
-
     Notes:
-        Constraints are applied after model creation because ``jubilant``
-        does not support passing them to ``add-model``. This matters for
-        Charmhub deployments: without an explicit architecture constraint,
-        Juju resolves charms for the default ``amd64`` platform regardless
-        of the underlying machine, which fails on non-amd64 runners.
-
-    Raises:
-        ValueError: If a constraint placeholder is not present in the
-            scenario state, or if the resolved constraints are empty.
+        - Model constraints are set after the model is created.
+        - Model configuration options are set after the model is created.
     """
-    resolved_constraints = None
-    if constraints is not None:
-        try:
-            resolved_constraints = constraints.format_map(context.scenario_state)
-        except KeyError as e:
-            missing = e.args[0] if e.args else constraints
-            raise ValueError(
-                f"Constraint variable '{missing}' not found in the scenario state. "
-                f"Store it with a scenario step before adding the model."
-            ) from None
-
-        if not resolved_constraints.strip():
-            raise ValueError(
-                f"Resolved constraints for model '{model}' are empty: '{constraints}'"
-            )
-
     context.models.add(model)
 
-    if resolved_constraints is not None:
-        juju = context.get_juju(model)
-        juju.cli("set-model-constraints", *shlex.split(resolved_constraints))
+    if constraints:
+        context.models[model].model_constraints(constraints)
 
     env_var = model.upper().replace("-", "_") + "_MODEL_CLOUDINIT_USERDATA"
     cloudinit_userdata = Path(os.getenv(env_var, default=""))
@@ -176,23 +162,6 @@ def add_model(context: Context, model: str, constraints: str | None) -> None:
             logger.debug(e)
     else:
         logger.warning("'%s' is set but '%s' is not a file", env_var, cloudinit_userdata)
-
-
-@given(parsers.parse("I store the host architecture as '{arch}'"))
-def store_host_architecture(context: Context, arch: str) -> None:
-    """Store the host architecture in the scenario state under ``arch``.
-
-    The stored architecture uses Debian architecture names, so it can be used
-    for setting up model configurations, constraints, package configurations,
-    etc.
-
-    Args:
-        context: The testing context.
-        arch: Key under which to store the architecture.
-    """
-    machine = platform.machine().lower().replace("_", "-")
-    mapped_arch = {"x86-64": "amd64", "aarch64": "arm64"}.get(machine, machine)
-    context.scenario_state[arch] = mapped_arch
 
 
 _ADD_UNIT_STEP = "I add '{num_units}' %units?% to app '{app}' " + OPTIONAL_MODEL_CLAUSE
