@@ -404,7 +404,15 @@ def _detect_juju_arch() -> SupportedArchitectures:
         The architecture of the test runtime environment as Juju architecture constraint.
     """
     detected_arch = platform.machine().lower()
-    arch_map: dict[str, SupportedArchitectures] = {"x86_64": "amd64", "aarch64": "arm64"}
+    arch_map: dict[str, SupportedArchitectures] = {
+        "x86_64": "amd64",
+        "amd64": "amd64",  # Windows reports x86_64 as `AMD64`.
+        "aarch64": "arm64",
+        "arm64": "arm64",  # Windows and MacOS report aarch64 as `ARM64`.
+        "riscv64": "riscv64",
+        "ppc64le": "ppc64el",  # Ubuntu/Debian use `ppc64el` instead of `ppc64le`.
+        "s390x": "s390x",
+    }
 
     try:
         return arch_map[detected_arch]
