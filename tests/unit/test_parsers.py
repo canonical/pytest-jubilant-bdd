@@ -20,7 +20,7 @@ from pathlib import Path
 import pytest
 from pyfakefs.fake_filesystem import FakeFilesystem
 
-from pytest_jubilant_bdd import flexible, make_path, make_storage_directive
+from pytest_jubilant_bdd import flexible, make_dir, make_file, make_storage_directive
 
 # ruff: disable[SLF001]
 from pytest_jubilant_bdd._parsers import StepTemplate
@@ -219,30 +219,63 @@ class TestMakeStorage:
             make_storage_directive("osd-standalone=")
 
 
-class TestMakePath:
-    """Test the ``make_path`` path converter."""
+class TestMakeDir:
+    """Test the ``make_dir`` path converter."""
 
     def test_returns_none_when_value_is_none(self) -> None:
-        """Test that ``make_path`` returns ``None`` when the optional clause is absent."""
-        assert make_path(None) is None
+        """Test that ``make_dir`` returns ``None`` when the optional clause is absent."""
+        assert make_dir(None) is None
 
-    def test_returns_path_when_file_exists(self, fs: FakeFilesystem) -> None:
-        """Test that ``make_path`` returns a ``Path`` when the file exists."""
+    def test_returns_path_when_directory_exists(self, fs: FakeFilesystem) -> None:
+        """Test that ``make_dir`` returns a ``Path`` when the directory exists."""
+        fs.create_dir("/tmp/reframe_benchmarks")
+
+        assert make_dir("/tmp/reframe_benchmarks") == Path("/tmp/reframe_benchmarks")
+
+    def test_raises_when_path_does_not_exist(self, fs: FakeFilesystem) -> None:
+        """Test that ``make_dir`` raises when the path does not exist."""
+        with pytest.raises(
+            FileNotFoundError, match="No such file or directory: '/does/not/exist'"
+        ):
+            make_dir("/does/not/exist")
+
+    def test_raises_when_directory_is_file(self, fs: FakeFilesystem) -> None:
+        """Test that ``make_dir`` raises when the path is a file."""
         fs.create_file("/home/ubuntu/.ssh/juju_id_ed25519")
 
-        assert make_path("/home/ubuntu/.ssh/juju_id_ed25519") == Path(
+        with pytest.raises(
+            NotADirectoryError, match="Directory is a file: '/home/ubuntu/.ssh/juju_id_ed25519'"
+        ):
+            make_dir("/home/ubuntu/.ssh/juju_id_ed25519")
+
+
+class TestMakeFile:
+    """Test the ``make_file`` path converter."""
+
+    def test_returns_none_when_value_is_none(self) -> None:
+        """Test that ``make_file`` returns ``None`` when the optional clause is absent."""
+        assert make_file(None) is None
+
+    def test_returns_path_when_file_exists(self, fs: FakeFilesystem) -> None:
+        """Test that ``make_file`` returns a ``Path`` when the file exists."""
+        fs.create_file("/home/ubuntu/.ssh/juju_id_ed25519")
+
+        assert make_file("/home/ubuntu/.ssh/juju_id_ed25519") == Path(
             "/home/ubuntu/.ssh/juju_id_ed25519"
         )
 
-    def test_returns_path_when_directory_exists(self, fs: FakeFilesystem) -> None:
-        """Test that ``make_path`` accepts directories as well as plain files."""
+    def test_raises_when_path_does_not_exist(self, fs: FakeFilesystem) -> None:
+        """Test that ``make_file`` raises when the path does not exist."""
+        with pytest.raises(
+            FileNotFoundError, match="No such file or directory: '/does/not/exist'"
+        ):
+            make_file("/does/not/exist")
+
+    def test_raises_when_file_is_directory(self, fs: FakeFilesystem) -> None:
+        """Test that ``make_file`` raises when the path is a directory."""
         fs.create_dir("/tmp/reframe_benchmarks")
 
-        assert make_path("/tmp/reframe_benchmarks") == Path("/tmp/reframe_benchmarks")
-
-    def test_raises_when_path_does_not_exist(self, fs: FakeFilesystem) -> None:
-        """Test that ``make_path`` raises when the path does not exist."""
         with pytest.raises(
-            FileNotFoundError, match="File or directory not found: '/does/not/exist'"
+            IsADirectoryError, match="File is a directory: '/tmp/reframe_benchmarks'"
         ):
-            make_path("/does/not/exist")
+            make_file("/tmp/reframe_benchmarks")

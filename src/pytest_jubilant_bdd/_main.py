@@ -50,8 +50,8 @@ from ._parsers import (
     StepTemplate,
     flexible,
     make_dict,
+    make_file,
     make_list,
-    make_path,
     make_storage_directive,
 )
 from .errors import AppNotFoundError, TooManyDeployedAppsError, UnitNotFoundError
@@ -408,7 +408,7 @@ def deploy(
         "[with %storage?% '{storage}'] " + OPTIONAL_MODEL_CLAUSE
     ),
     converters={
-        "path": make_path,
+        "path": make_file,
         "num_units": lambda v: int(v) if v is not None else 1,
         "machines": lambda v: [str(machine) for machine in make_list(v)],
         "config": make_dict,
@@ -832,7 +832,7 @@ def run_exec(
         + " "
         + OPTIONAL_COMPLETION_TIMEOUT_CLAUSE
     ),
-    converters={"wait": lambda v: float(v) if v is not None else None, "identity_file": make_path},
+    converters={"wait": lambda v: float(v) if v is not None else None, "identity_file": make_file},
 )
 def run_ssh(
     context: Context,
@@ -910,7 +910,7 @@ def _ssh_with_timeout(
         r"[at '{remote_path}'] "
         r"[%us(?:e|ing) (?:identity|private key)% file '{identity_file}'] " + OPTIONAL_MODEL_CLAUSE
     ),
-    converters={"identity_file": make_path},
+    converters={"identity_file": make_file},
 )
 def scp_push(
     context: Context,
@@ -956,7 +956,7 @@ def scp_push(
         r"[to '{local_path}'] "
         r"[%us(?:e|ing) (?:identity|private key)% file '{identity_file}'] " + OPTIONAL_MODEL_CLAUSE
     ),
-    converters={"identity_file": make_path},
+    converters={"identity_file": make_file},
 )
 def scp_pull(
     context: Context,
