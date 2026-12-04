@@ -55,7 +55,7 @@ line-length = 99
 extend-exclude = ["__pycache__", "*.egg_info"]
 
 [tool.ruff.lint]
-select = ["E", "W", "F", "C", "N", "D", "I001"]
+select = ["E", "W", "F", "C", "N", "D", "I001", "SLF001"]
 extend-ignore = [
     "D203",
     "D204",
