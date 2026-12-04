@@ -111,7 +111,7 @@ def _log_command_result(
     *,
     check: bool,
 ) -> None:
-    """Log the outcome of a command invoked by :func:``cli``.
+    """Log the outcome of a command invoked by :func:`cli`.
 
     Args:
         log_cmd: The command, in shell-quoted form.
