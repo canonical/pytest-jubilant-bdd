@@ -1100,7 +1100,7 @@ class TestAppExists:
         # Remove the extra model from the session-scoped context so later tests
         # that resolve app names across all tracked models do not see
         # 'slurmctld' as ambiguous. `ModelMapping` exposes no public removal API.
-        context.models._data.pop("test2")
+        context.models._data.pop("test2")  # noqa: SLF001
 
 
 class TestUnitExists:
