@@ -18,12 +18,15 @@ __all__ = [
     "StepTemplate",
     "flexible",
     "make_dict",
+    "make_dir",
+    "make_file",
     "make_list",
     "make_path",
     "make_storage_directive",
 ]
 
 import ast
+import os
 import re
 from pathlib import Path
 from string import Template
@@ -250,7 +253,7 @@ def make_list(value: str | None) -> list[Any]:
 
 
 def make_path(value: str | None) -> Path | None:
-    """Make a :class:``Path`` object from a string.
+    """Make a :class:`Path` object from a string.
 
     Raises:
         FileNotFoundError: Raised if the provided path doesn't exist on the system.
@@ -258,11 +261,45 @@ def make_path(value: str | None) -> Path | None:
     if value is None:
         return None
 
-    path = Path(value)
+    path = Path(os.path.expandvars(value)).expanduser()
     if not path.exists():
-        raise FileNotFoundError(f"File or directory not found: '{path}'.")
+        raise FileNotFoundError(f"No such file or directory: '{path}'") from None
 
     return path
+
+
+def make_dir(value: str | None) -> Path | None:
+    """Make a :class:`Path` object from a directory path.
+
+    Raises:
+        FileNotFoundError: Raised if the provided directory doesn't exist.
+        NotADirectoryError: Raised if the provided directory is a file and not a directory.
+    """
+    directory = make_path(value)
+    if directory is None:
+        return None
+
+    if directory.is_file():
+        raise NotADirectoryError(f"Directory is a file: '{directory}'") from None
+
+    return directory
+
+
+def make_file(value: str | None) -> Path | None:
+    """Make a :class:`Path` object from a file path.
+
+    Raises:
+        FileNotFoundError: Raised if the provided file doesn't exist.
+        IsADirectoryError: Raised if the provided file is a directory and not a file.
+    """
+    file = make_path(value)
+    if file is None:
+        return None
+
+    if file.is_dir():
+        raise IsADirectoryError(f"File is a directory: '{file}'") from None
+
+    return file
 
 
 def make_storage_directive(value: str | None) -> dict[str, str]:

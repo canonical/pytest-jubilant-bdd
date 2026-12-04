@@ -144,9 +144,9 @@ Notes:
   `run_ssh`, `scp_push`, and `scp_pull` passes a custom private SSH
   key/identity file to the underlying OpenSSH (`run_ssh`) or `scp`
   (`scp_push`, `scp_pull`) client through its `-i` option, instead of the
-  default key-pair created by Juju. The `make_path` converter verifies the
-  file exists when the step is parsed and raises `FileNotFoundError` when
-  it does not.
+  default key-pair created by Juju. The `make_file` converter expands `~`
+  and `$VAR` in the path, verifies the file exists when the step is parsed,
+  and raises `FileNotFoundError` when it does not.
 
 ### Checkpoints (attestation)
 
@@ -200,8 +200,9 @@ Notes:
   handlers** — only the public API below.
 - **Public API** (`from pytest_jubilant_bdd import ...`): `Context`,
   `assertions`, `cli`, `command_as_user`, `flexible`, `make_dict`,
-  `make_list`, `make_path`, `make_storage_directive`. `Context` is the
-  fixture type;
+  `make_dir`, `make_file`, `make_list`, `make_path`,
+  `make_storage_directive`.
+  `Context` is the fixture type;
   `cli` runs host commands with output streamed to the user's console;
   `command_as_user` wraps a command as `sudo -u <user> sh -c <command>` so
   it runs as an unprivileged user; the rest are helpers for authoring

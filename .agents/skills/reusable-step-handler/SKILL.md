@@ -109,7 +109,7 @@ The conjunction is consumed by the clause that follows it, so clauses remain reo
 ```python
 converters={
     "num_units": lambda v: int(v) if v is not None else 1,
-    "path": make_path,
+    "path": make_file,
     "units": make_list,
     "params": make_dict,
 }
@@ -119,10 +119,17 @@ Built-in converters in `_parsers.py`:
 
 - `make_list` — parses `'a', 'b', and 'c'` into `['a', 'b', 'c']`. Returns `[]` for `None`.
 - `make_dict` — parses `k=v k2=v2` into `{'k': 'v', 'k2': 'v2'}`. Returns `{}` for `None`.
-- `make_path` — converts a path string to a `pathlib.Path` and verifies it
-  exists, raising `FileNotFoundError` when it does not. Returns `None` for
-  `None`. Because the check runs at step-parse time, a missing path fails
-  the step before the handler body runs.
+- `make_path` — converts a path string to a `pathlib.Path`, expanding `~`
+  and `$VAR`, and verifies it exists. Raises `FileNotFoundError` when the
+  path does not exist. Returns `None` for `None`.
+- `make_file` — builds on `make_path` and additionally verifies the path
+  is a file. Raises `IsADirectoryError` when it is a directory. Returns
+  `None` for `None`.
+- `make_dir` — builds on `make_path` and additionally verifies the path
+  is a directory. Raises `NotADirectoryError` when it is a file. Returns
+  `None` for `None`.
+  All three converters run at step-parse time, so a bad path fails the
+  step before the handler body runs.
 
 ### Testing implications
 
