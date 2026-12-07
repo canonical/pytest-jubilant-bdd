@@ -20,7 +20,7 @@ from pathlib import Path
 import pytest
 from pyfakefs.fake_filesystem import FakeFilesystem
 
-from pytest_jubilant_bdd import flexible, make_dir, make_file, make_storage_directive
+from pytest_jubilant_bdd import flexible, make_dir, make_file, make_path, make_storage_directive
 
 # ruff: disable[SLF001]
 from pytest_jubilant_bdd._parsers import StepTemplate
@@ -217,6 +217,51 @@ class TestMakeStorage:
         """``make_storage_directive`` raises when a directive has an empty value."""
         with pytest.raises(ValueError, match="storage directive value is empty"):
             make_storage_directive("osd-standalone=")
+
+
+class TestMakePath:
+    """Test the ``make_path`` path converter."""
+
+    def test_returns_none_when_value_is_none(self) -> None:
+        """Test that ``make_path`` returns ``None`` when the optional clause is absent."""
+        assert make_path(None) is None
+
+    def test_returns_path_when_path_exists(self, fs: FakeFilesystem) -> None:
+        """Test that ``make_path`` returns a ``Path`` when the path exists."""
+        fs.create_file("/tmp/fake.charm")
+
+        assert make_path("/tmp/fake.charm") == Path("/tmp/fake.charm")
+
+    def test_returns_path_when_path_is_directory(self, fs: FakeFilesystem) -> None:
+        """Test that ``make_path`` accepts directories, unlike ``make_file`` and ``make_dir``."""
+        fs.create_dir("/tmp/charm-dir")
+
+        assert make_path("/tmp/charm-dir") == Path("/tmp/charm-dir")
+
+    def test_expands_environment_variables(
+        self, fs: FakeFilesystem, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """``$VAR`` references in the path are expanded before the existence check."""
+        fs.create_file("/tmp/fake.charm")
+        monkeypatch.setenv("CHARM_DIR", "/tmp")
+
+        assert make_path("$CHARM_DIR/fake.charm") == Path("/tmp/fake.charm")
+
+    def test_expands_home_directory(
+        self, fs: FakeFilesystem, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A leading ``~`` is expanded to the home directory before the existence check."""
+        fs.create_file("/home/ubuntu/fake.charm")
+        monkeypatch.setenv("HOME", "/home/ubuntu")
+
+        assert make_path("~/fake.charm") == Path("/home/ubuntu/fake.charm")
+
+    def test_raises_when_path_does_not_exist(self, fs: FakeFilesystem) -> None:
+        """Test that ``make_path`` raises when the path does not exist."""
+        with pytest.raises(
+            FileNotFoundError, match="No such file or directory: '/does/not/exist'"
+        ):
+            make_path("/does/not/exist")
 
 
 class TestMakeDir:
