@@ -17,6 +17,7 @@
 
 import json
 import os
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import cast
@@ -712,6 +713,47 @@ class TestDeployLocal:
         with pytest.raises(
             FileNotFoundError,
             match=f"Charm not found: environment variable '{slurmctld_charm_path}' is not set.",
+        ):
+            deploy_local(context, "slurmctld", None, None, None, None, 1, None, {}, {}, {})
+
+    def test_raises_when_env_var_path_does_not_exist(
+        self,
+        context: Context,
+        monkeypatch: pytest.MonkeyPatch,
+        slurmctld_charm_path: str,
+    ) -> None:
+        """Test that ``deploy_local`` fails when ``<APP>_CHARM_PATH`` points to a missing file."""
+        missing_charm = "/tmp/missing.charm"
+        monkeypatch.setenv(slurmctld_charm_path, missing_charm)
+
+        with pytest.raises(
+            FileNotFoundError,
+            match=(
+                f"Charm not found: environment variable '{slurmctld_charm_path}' "
+                f"is set to non-existent path '{re.escape(missing_charm)}'"
+            ),
+        ):
+            deploy_local(context, "slurmctld", None, None, None, None, 1, None, {}, {}, {})
+
+    def test_raises_when_env_var_points_to_directory(
+        self,
+        context: Context,
+        fs: FakeFilesystem,
+        monkeypatch: pytest.MonkeyPatch,
+        slurmctld_charm_path: str,
+    ) -> None:
+        """Test that ``deploy_local`` fials when ``<APP>_CHARM_PATH`` points to a directory."""
+        charm_dir = "/tmp/charm-dir"
+        fs.create_dir(charm_dir)
+        monkeypatch.setenv(slurmctld_charm_path, charm_dir)
+
+        with pytest.raises(
+            IsADirectoryError,
+            match=(
+                f"Invalid charm path provided: environment variable "
+                f"'{slurmctld_charm_path}' value '{re.escape(charm_dir)}' "
+                f"is set to a directory, not a file"
+            ),
         ):
             deploy_local(context, "slurmctld", None, None, None, None, 1, None, {}, {}, {})
 

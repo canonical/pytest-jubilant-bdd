@@ -435,13 +435,25 @@ def deploy_local(
         # if "located at '{path}'" isn't provided in the Gherkin step.
         env_var = app.upper().replace("-", "_") + "_CHARM_PATH"
         try:
-            path = Path(os.environ[env_var])
+            path = cast(Path, make_file(os.environ[env_var]))
+            # Explicitly cast to `Path` since `path` cannot be `None` here since `os.environ`
+            # raises a `KeyError` if `env_var` is not set instead of returning `None`.
         except KeyError:
             raise FileNotFoundError(
                 f"Charm not found: environment variable '{env_var}' is not set. "
                 f"Either set the environment variable '{env_var}' to the path of "
                 f"the local '*.charm' file, or provide a path in the Gherkin step "
                 f"(\"I deploy '{app}' from a local charm located at '<path>'\")"
+            ) from None
+        except FileNotFoundError:
+            raise FileNotFoundError(
+                f"Charm not found: environment variable '{env_var}' is set to "
+                f"non-existent path '{os.environ[env_var]}'"
+            ) from None
+        except IsADirectoryError:
+            raise IsADirectoryError(
+                f"Invalid charm path provided: environment variable '{env_var}' value "
+                f"'{os.environ[env_var]}' is set to a directory, not a file"
             ) from None
 
     _deploy(
