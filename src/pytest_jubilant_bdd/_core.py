@@ -14,15 +14,62 @@
 
 """Core utilities used within ``pytest-jubilant-bdd``."""
 
-__all__ = ["cli", "command_as_user"]
+__all__ = ["cli", "command_as_user", "patch_env", "stack"]
 
 import logging
+import os
 import shlex
 import subprocess
-from collections.abc import Mapping
+from collections import deque
+from collections.abc import Iterable, Iterator, Mapping
+from contextlib import contextmanager
 from pathlib import Path
 
 logger = logging.getLogger("pytest-jubilant-bdd")
+
+
+class stack[T]:  # noqa N802
+    """Strict Stack data structure API for tracking completed Juju tasks."""
+
+    def __init__(self, iterable: Iterable[T] = ()) -> None:
+        self._data = deque(iterable)
+
+    def push(self, v: T, /) -> None:
+        """Push value into the stack.
+
+        Args:
+            v: Value to push into the stack.
+        """
+        self._data.append(v)
+
+    def pop(self) -> T:
+        """Pop a value from the stack.
+
+        Raises:
+            IndexError: Raised if the stack is empty.
+        """
+        if self.is_empty():
+            raise IndexError("Pop from an empty stack")
+
+        return self._data.pop()
+
+    def peek(self) -> T:
+        """Peek at the current top value in the stack.
+
+        Raises:
+            IndexError: Raised if the stack is empty.
+        """
+        if self.is_empty():
+            raise IndexError("Peek from an empty stack")
+
+        return self._data[-1]
+
+    def is_empty(self) -> bool:
+        """Check if the stack is empty."""
+        return len(self._data) == 0
+
+    def __len__(self) -> int:  # noqa D105
+        return len(self._data)
 
 
 def cli(
@@ -101,6 +148,30 @@ def command_as_user(command: str, user: str | None) -> str:
         return command
 
     return f"sudo -u {user} sh -c {shlex.quote(command)}"
+
+
+@contextmanager
+def patch_env(env: Mapping) -> Iterator[None]:
+    """Temporarily patch environment variables in a wrapped context.
+
+    Args:
+        env: Environment variables to patch with provided values.
+    """
+    previous = {k: os.environ.get(k) for k in env}
+
+    for k, v in env.items():
+        if v is None:
+            os.environ.pop(k, None)
+        else:
+            os.environ[k] = str(v)
+    try:
+        yield
+    finally:
+        for k, previous_v in previous.items():
+            if previous_v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = previous_v
 
 
 def _log_command_result(

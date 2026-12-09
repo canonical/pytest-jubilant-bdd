@@ -16,8 +16,7 @@
 
 import platform
 import time
-from collections import deque
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -25,117 +24,15 @@ from jubilant import Juju, Task
 from jubilant.statustypes import AppStatus, UnitStatus
 
 from ._constants import DEFAULT_WAIT_TIMEOUT, SupportedArchitectures
+from ._core import stack
+from ._juju import ModelMapping
+from ._terragrunt import TerragruntStackMapping
 from .errors import (
     AppNotFoundError,
-    ModelNotFoundError,
     TooManyDeployedAppsError,
     UnitNotFoundError,
     WaitError,
 )
-
-
-class stack[T]:  # noqa N802
-    """Strict Stack data structure API for tracking completed Juju tasks."""
-
-    def __init__(self, iterable: Iterable[T] = ()) -> None:
-        self._data = deque(iterable)
-
-    def push(self, v: T, /) -> None:
-        """Push value into the stack.
-
-        Args:
-            v: Value to push into the stack.
-        """
-        self._data.append(v)
-
-    def pop(self) -> T:
-        """Pop a value from the stack.
-
-        Raises:
-            IndexError: Raised if the stack is empty.
-        """
-        if self.is_empty():
-            raise IndexError("Pop from an empty stack")
-
-        return self._data.pop()
-
-    def peek(self) -> T:
-        """Peek at the current top value in the stack.
-
-        Raises:
-            IndexError: Raised if the stack is empty.
-        """
-        if self.is_empty():
-            raise IndexError("Peek from an empty stack")
-
-        return self._data[-1]
-
-    def is_empty(self) -> bool:
-        """Check if the stack is empty."""
-        return len(self._data) == 0
-
-    def __len__(self) -> int:  # noqa D105
-        return len(self._data)
-
-
-class ModelMapping(Mapping[str, Juju]):
-    """Track models in a testing context."""
-
-    def __init__(self) -> None:
-        self._data: dict[str, Juju] = {}
-
-    def add(self, model: str) -> None:
-        """Add a new model to testing context.
-
-        Args:
-            model: Name of the new model.
-        """
-        juju = Juju()
-
-        juju.add_model(model)
-
-        self._data[model] = juju
-
-    def destroy(self, *models: str, **kwargs: Any) -> None:
-        """Destroy model(s) in the testing context.
-
-        Args:
-            models:
-                Names of model(s) to destroy. If no model names are provided,
-                then all models will be destroyed.
-            kwargs: Keyword arguments to pass to the :meth:`Juju.destory_model` method.
-
-        Keyword Args:
-            destroy_storage: If ``True``, destroy all storage instances in the model(s).
-            force: If ``True``, force model destruction and ignore errors.
-        """
-        for model in models or self.keys():
-            self[model].destroy_model(model, **kwargs)
-
-    def __contains__(self, key: object) -> bool:  # noqa D105
-        # Arguments are not covariant in Python (you can't narrow their type).
-        # We know that `ModelMapping` keys are only ever strings, so return `False`
-        # if `key` is not a `str`. The annotation for `key` must be `object` or the
-        # type checker will raise "incompatible method override" errors.
-        if not isinstance(key, str):
-            return False
-
-        return key in self._data
-
-    def __getitem__(self, model: str, /) -> Juju:  # noqa D105
-        try:
-            return self._data[model]
-        except KeyError:
-            raise ModelNotFoundError(
-                f"Model '{model}' not found. "
-                f"Available models: {', '.join(model_ for model_ in self._data)}"
-            )
-
-    def __len__(self) -> int:  # noqa D105
-        return len(self._data)
-
-    def __iter__(self) -> Iterator[str]:  # noqa D105
-        return iter(self._data)
 
 
 @dataclass(frozen=True)
@@ -165,6 +62,7 @@ class Context:
         scenario_state: Mutable mapping that tracks abitrary values between steps.
         ssh_results: Stack that tracks the results of ``juju ssh``.
         models: Mapping that tracks models in the testing context.
+        stacks: Mapping that tracks applied Terragrunt stacks in the testing context.
     """
 
     wait_timeout: float = DEFAULT_WAIT_TIMEOUT
@@ -174,6 +72,7 @@ class Context:
     scenario_state: dict[str, Any] = field(default_factory=dict, init=False)
     ssh_results: stack[str] = field(default_factory=lambda: stack[str](), init=False)
     models: ModelMapping = field(default_factory=ModelMapping, init=False)
+    stacks: TerragruntStackMapping = field(default_factory=TerragruntStackMapping, init=False)
     _default_model: str | None = field(default=None, init=False)
 
     @property
