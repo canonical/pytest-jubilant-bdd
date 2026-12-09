@@ -23,6 +23,10 @@ class ControllerNotFoundError(Exception):
     """Error raised if a Juju controller is not found."""
 
 
+class ExternallyManagedModelError(Exception):
+    """Error raised if a modification is attempted on an externally manged model."""
+
+
 class ModelNotFoundError(Exception):
     """Error raised if model is not found."""
 
