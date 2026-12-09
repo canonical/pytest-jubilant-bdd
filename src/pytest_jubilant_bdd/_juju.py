@@ -63,7 +63,7 @@ class ModelMapping(Mapping[str, Juju]):
             models:
                 Names of model(s) to destroy. If no model names are provided,
                 then all models will be destroyed.
-            kwargs: Keyword arguments to pass to the :meth:`Juju.destory_model` method.
+            kwargs: Keyword arguments to pass to the :meth:`Juju.destroy_model` method.
 
         Keyword Args:
             destroy_storage: If ``True``, destroy all storage instances in the model(s).
