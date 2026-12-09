@@ -26,7 +26,7 @@ from typing import Any
 from jubilant import Juju
 
 from ._core import patch_env
-from .errors import ModelNotFoundError
+from .errors import ExternallyManagedModelError, ModelNotFoundError
 
 
 class ModelMapping(Mapping[str, Juju]):
@@ -34,6 +34,7 @@ class ModelMapping(Mapping[str, Juju]):
 
     def __init__(self) -> None:
         self._data: dict[str, Juju] = {}
+        self._external: set[str] = set()
 
     def add(self, model: str) -> None:
         """Add a new model to the testing context.
@@ -53,8 +54,13 @@ class ModelMapping(Mapping[str, Juju]):
         Args:
             model: Name of the externally provisioned model.
             harness: The :class:`Juju` object for interfacing with the external model.
+
+        Warnings:
+            - Externally managed models cannot be destroyed directly by ``pytest-jubilant-bdd``.
+              They can only be destroyed by the external infrastructure they are managed by.
         """
         self._data[model] = harness
+        self._external.add(model)
 
     def destroy(self, *models: str, **kwargs: Any) -> None:
         """Destroy model(s) in the testing context.
@@ -68,8 +74,22 @@ class ModelMapping(Mapping[str, Juju]):
         Keyword Args:
             destroy_storage: If ``True``, destroy all storage instances in the model(s).
             force: If ``True``, force model destruction and ignore errors.
+
+        Raises:
+            ExternallyManagedModelError:
+                Raised if any models targetted for destruction are managed externally
+                instead of by ``pytest-jubilant-bdd``. For example, this error will be
+                raised if this method attempts to destroy a model provisioned by Terragrunt.
         """
-        for model in models or self.keys():
+        if not models:
+            models = tuple(model for model in self.keys() if model not in self._external)
+
+        if external_models := self._external & set(models):
+            raise ExternallyManagedModelError(
+                f"Cannot destroy externally managed models: {', '.join(external_models)}"
+            )
+
+        for model in models:
             self[model].destroy_model(model, **kwargs)
 
     def __contains__(self, key: object) -> bool:  # noqa D105

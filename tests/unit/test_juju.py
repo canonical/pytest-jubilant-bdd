@@ -35,6 +35,7 @@ from pytest_jubilant_bdd._juju import (
     ControllerSet,
     ModelMapping,
 )
+from pytest_jubilant_bdd.errors import ExternallyManagedModelError
 
 # ruff: enable[SLF001]
 
@@ -97,6 +98,34 @@ class TestModelMapping:
         assert actual_models == expected_models
         for call in mock_destroy_model.call_args_list:
             assert call.kwargs == kwargs
+
+    def test_destroy_skips_external_models(
+        self, mocker: MockerFixture, mock_subprocess_run: MagicMock
+    ) -> None:
+        """Test that ``destroy`` skips externally-provisioned models when destroying all."""
+        mock_destroy_model = mocker.patch.object(Juju, "destroy_model")
+        mapping = ModelMapping()
+        mapping.add("m1")
+        mapping.add_external("ext-1", Juju())
+        mapping.add_external("ext-2", Juju())
+
+        mapping.destroy()
+
+        actual_models = [call.args[0] for call in mock_destroy_model.call_args_list]
+        assert actual_models == ["m1"]
+
+    def test_destroy_external_model_raises(
+        self, mocker: MockerFixture, mock_subprocess_run: MagicMock
+    ) -> None:
+        """Test that ``destroy`` raises an error if an external model is named explicitly."""
+        mapping = ModelMapping()
+        mapping.add("m1")
+        mapping.add_external("ext-1", Juju())
+
+        with pytest.raises(
+            ExternallyManagedModelError, match="Cannot destroy externally managed models: ext-1"
+        ):
+            mapping.destroy("ext-1")
 
 
 class TestControllerInfo:
