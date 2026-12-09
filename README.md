@@ -23,6 +23,8 @@ pytest-jubilant-bdd package include:
   unit, with optional storage pool, size, and count clauses.
 * `add_unit`: A `given`/`when` step handler for adding units to a deployed
   application.
+* `apply_terragrunt_stack`: A `given` step handler for applying a Terragrunt
+  stack and registering the models it provisions into the testing context.
 * `app_exists`: A `given` step handler for asserting that an application
   currently exists in a Juju model.
 * `create_offer`: A `given` step handler for creating a cross-model offer
