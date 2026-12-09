@@ -50,6 +50,7 @@ from ._parsers import (
     StepTemplate,
     flexible,
     make_dict,
+    make_dir,
     make_file,
     make_list,
     make_storage_directive,
@@ -107,6 +108,7 @@ def context(request: pytest.FixtureRequest) -> Iterator[Context]:
 
     if not request.config.getoption(NO_TEARDOWN_FLAG_NAME):
         context.models.destroy(destroy_storage=True, force=True)
+        context.stacks.destroy()
 
 
 # ---
@@ -749,6 +751,41 @@ def switch_model(context: Context, model: str) -> None:
     this model when no explicit model is provided.
     """
     context.default_model = model
+
+
+@given(
+    flexible("I apply Terragrunt stack '{name}' [located at '{path}']"),
+    converters={"path": make_dir},
+)
+def apply_terragrunt_stack(context: Context, name: str, path: Path | None) -> None:
+    """Apply a Terragrunt stack."""
+    if path is None:
+        env_var = name.upper().replace("-", "_") + "_TERRAGRUNT_STACK_PATH"
+        try:
+            path = cast(Path, make_dir(os.environ[env_var]))
+            # Explicitly cast to `Path` since `path` cannot be `None` here since `os.environ`
+            # raises a `KeyError` if `env_var` is not set instead of returning `None`.
+        except KeyError:
+            raise FileNotFoundError(
+                f"Terragrunt stack not found: environment variable '{env_var}' is not set. "
+                f"Either set the environment variable '{env_var}' to the path of "
+                f"the local Terragrunt stack directory, or provide a path in the Gherkin step "
+                f"(\"I apply Terragrunt stack '{name}' located at '<path>'\")"
+            ) from None
+        except FileNotFoundError:
+            raise FileNotFoundError(
+                f"Terragrunt stack not found: environment variable '{env_var}' is set to "
+                f"non-existent path '{os.environ[env_var]}'"
+            ) from None
+        except NotADirectoryError:
+            raise NotADirectoryError(
+                f"Invalid Terragrunt stack path provided: environment variable '{env_var}' value "
+                f"'{os.environ[env_var]}' is set to a file, not a directory"
+            ) from None
+
+    context.stacks.apply(path, name=name)
+    for model, harness in context.stacks.get_models(name).items():
+        context.models.add_external(model, harness)
 
 
 # When steps - Actions

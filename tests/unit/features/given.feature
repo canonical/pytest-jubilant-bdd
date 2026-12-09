@@ -189,3 +189,9 @@ Feature: Reusable `given` steps
   Scenario: Switch model
     Given I add model 'test'
     Given I switch to model 'test'
+
+  Scenario: Apply Terragrunt stack
+    Given I apply Terragrunt stack 'my-stack'
+
+  Scenario: Apply Terragrunt stack from directory
+    Given I apply Terragrunt stack 'my-stack' located at '/stacks/my-stack'
