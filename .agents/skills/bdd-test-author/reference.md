@@ -89,6 +89,7 @@ handler is registered under.
 | `I pack [a|an] '{app}' charm [from project directory '{dir}']` | `pack_charm` | Given |
 | `I deploy '{app}' [from channel '{channel}'] [on base '{base}'] [to machine[s] '{machines}'] [with '{n}' unit[s]] [with name '{name}'] [with config '{config}'] [with constraint[s] '{constraints}'] [with storage[s] '{storage}'] [in model '{model}']` | `deploy` | Given |
 | `I deploy '{app}' from a local charm [located at '{path}'] [on base '{base}'] [to machine[s] '{machines}'] [with '{n}' unit[s]] [with name '{name}'] [with config '{config}'] [with constraint[s] '{constraints}'] [with storage[s] '{storage}'] [in model '{model}']` | `deploy_local` | Given |
+| `I apply Terragrunt stack '{name}' [located at '{path}']` | `apply_terragrunt_stack` | Given |
 | `I create offer '{name}' from app '{app}' and endpoint '{endpoint}' [in model '{model}']` | `create_offer` | Given |
 | `I consume offer '{offer}' [as '{alias}'] [in model '{model}']` | `consume_offer` | Given |
 | `I integrate '{app_one}' with '{app_two}' [in model '{model}']` | `integrate` | Given, When |
@@ -179,8 +180,13 @@ Notes:
 - `add_machine` cannot be used with Kubernetes clouds.
 - `pack_charm` skips `charmcraft pack` when the `<APP>_CHARM_PATH`
   environment variable is set; `deploy_local` reads the same environment
-  variable when `located at '{path}'` is omitted. When it does run,
-  `charmcraft pack` output streams live to the user's console.
+  variable when `located at '{path}'` is omitted. The env var value is
+  validated like a `located at '{path}'` value: `~` and `$VAR` are
+  expanded, and it must point to an existing file — `deploy_local` raises
+  `FileNotFoundError` when the variable is unset or points to a
+  non-existent path, and `IsADirectoryError` when it points to a
+  directory. When it does run, `charmcraft pack` output streams live to
+  the user's console.
 - `scp_push` copies into the remote user's home directory when
   `at '{remote_path}'` is omitted; `scp_pull` writes into the working
   directory using the basename of the remote path when
@@ -191,6 +197,27 @@ Notes:
   `us(e|ing) (identity|private key) file '{file}'` clause (see the *When*
   notes above).
 - `wait_for` accepts fractional values (for example `'2.5'`).
+
+### Terragrunt stacks
+
+Notes:
+
+- `apply_terragrunt_stack` runs `terragrunt stack run apply
+  --non-interactive` against the stack directory and registers every
+  model the stack provisions into `context.models`, so later steps can
+  target them with the usual `in model '{model}'` clauses.
+- When `located at '{path}'` is omitted, the handler reads the
+  `<NAME>_TERRAGRUNT_STACK_PATH` environment variable (stack name
+  uppercased, `-` replaced with `_`). The value is validated like a
+  `located at '{path}'` value with the `make_dir` converter: `~` and
+  `$VAR` are expanded, and it must point to an existing directory — the
+  handler raises `FileNotFoundError` when the variable is unset or points
+  to a non-existent path, and `NotADirectoryError` when it points to a
+  file.
+- The stack directory must contain a `terragrunt.stack.hcl` file;
+  otherwise the handler raises `FileNotFoundError`.
+- At session teardown the plugin destroys applied stacks (after model
+  teardown) via `terragrunt stack run destroy --non-interactive`.
 
 ## pytest-jubilant-bdd framework facts
 
@@ -497,7 +524,8 @@ The essentials:
 | `context.ssh_results` | `stack[str]` — stdout of `When I ssh into ... and I execute ...` |
 | `context.scenario_state` | `dict[str, Any]` — share arbitrary values between steps of a scenario. |
 | `context.wait(ready=lambda ctx: ..., timeout=...)` | Poll until `ready` returns `True` 3× consecutively. Raises `TimeoutError` on timeout. Pass `timeout=<seconds>` to override the global `--juju-bdd-wait-timeout` for a single wait. |
-| `context.models` | `ModelMapping` of models added via `Given I add model ...` |
+| `context.models` | `ModelMapping` of models added via `Given I add model ...` or registered from an applied Terragrunt stack. |
+| `context.stacks` | `TerragruntStackMapping` of stacks applied via `Given I apply Terragrunt stack ...`. `context.stacks.get_models()` returns the `Juju` harnesses for the models a stack provisions. |
 | `context.default_model` | Set via `Given I switch to model ...` |
 | `assertions.app` / `.model` / `.unit` / `.storage` | Reusable assertion helpers — the same ones backing the built-in checkpoint handlers. |
 | `cli(root, *args, ...)` | Run a host command (not through Juju) with output streamed live to the user's console. `stream=False` captures and logs output instead; `check=True` (default) raises `subprocess.CalledProcessError` on a non-zero exit code. |

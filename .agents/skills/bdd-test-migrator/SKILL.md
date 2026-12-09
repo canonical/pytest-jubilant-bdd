@@ -349,13 +349,20 @@ Key facts:
   client through its `-i` option; the `make_file` converter expands `~`
   and `$VAR` in the path, verifies the file exists when the step is parsed,
   and raises `FileNotFoundError` when it does not.
+- `Given I apply Terragrunt stack '{name}' [located at '{path}']` applies a
+  Terragrunt stack and registers the models it provisions into
+  `context.models`. When `located at '{path}'` is omitted it reads the
+  `<NAME>_TERRAGRUNT_STACK_PATH` environment variable, which must point to
+  an existing directory containing a `terragrunt.stack.hcl` file (`~` and
+  `$VAR` are expanded).
 - Several handlers are dual-registered as `Given` and `When` (`add_unit`,
   `integrate`, `disintegrate`, `remove_app`, `remove_unit`), so the same
   phrasing works in either stanza.
 - Built-in coverage also includes machines (`add_machine`), storage
   (`add_storage`, `remove_storage`), cross-model offers (`create_offer`,
   `consume_offer`), file copy (`scp_pull`, `scp_push`),
-  environment-variable handling (`is_env_var_set`, `set_env_var`), and
+  environment-variable handling (`is_env_var_set`, `set_env_var`),
+  Terragrunt stacks (`apply_terragrunt_stack`), and
   existence/config checks (`app_exists`, `unit_exists`,
   `is_app_config_set`). Check the phrasing table before writing a custom
   step.

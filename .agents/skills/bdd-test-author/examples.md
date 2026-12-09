@@ -447,3 +447,33 @@ execute them while iterating, disable the plugin for that run:
 ```bash
 pytest -p no:pytest-gherkinator tests/integration/test_edge.py
 ```
+
+## Example 11: Applying a Terragrunt stack
+
+Provision infrastructure with Terragrunt and deploy charms into the
+models the stack creates:
+
+```yaml
+scenarios:
+  - |-
+    Deploy foo into a Terragrunt-provisioned model
+
+    Given I apply Terragrunt stack 'foo-infra' located at 'tests/stacks/foo-infra'
+    And I switch to model 'foo'
+    And I deploy 'foo' from a local charm
+    Then the workload status for app 'foo' is 'active'
+```
+
+Key points:
+
+- `apply_terragrunt_stack` runs `terragrunt stack run apply
+  --non-interactive` against the stack directory, then registers every
+  model the stack provisions into `context.models` — later steps target
+  them with the usual `in model '{model}'` clauses.
+- Without `located at '...'`, the step reads the
+  `<NAME>_TERRAGRUNT_STACK_PATH` environment variable (for example
+  `FOO_INFRA_TERRAGRUNT_STACK_PATH`). The value must point to an existing
+  directory containing a `terragrunt.stack.hcl` file; `~` and `$VAR` are
+  expanded.
+- The plugin destroys applied stacks at session teardown, after model
+  teardown.

@@ -159,7 +159,11 @@ Feature: Local charm deployment
 ```
 
 Without `located at '...'`, the `deploy_local` step reads the
-`SLURMCTLD_CHARM_PATH` environment variable (see `reference.md`).
+`SLURMCTLD_CHARM_PATH` environment variable (see `reference.md`). The
+value must point to an existing file — `~` and `$VAR` are expanded, and
+the step fails with `FileNotFoundError` when the variable is unset or
+points to a non-existent path, or `IsADirectoryError` when it points to
+a directory.
 
 ## Multi-model integration example
 
