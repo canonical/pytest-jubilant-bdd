@@ -351,10 +351,13 @@ Key facts:
   and raises `FileNotFoundError` when it does not.
 - `Given I apply Terragrunt stack '{name}' [located at '{path}']` applies a
   Terragrunt stack and registers the models it provisions into
-  `context.models`. When `located at '{path}'` is omitted it reads the
-  `<NAME>_TERRAGRUNT_STACK_PATH` environment variable, which must point to
-  an existing directory containing a `terragrunt.stack.hcl` file (`~` and
-  `$VAR` are expanded).
+  `context.models` as externally managed — the plugin never destroys them
+  directly (`context.models.destroy()` skips them and raises
+  `ExternallyManagedModelError` if one is named); they are cleaned up when
+  the stack is destroyed at session teardown. When `located at '{path}'` is
+  omitted it reads the `<NAME>_TERRAGRUNT_STACK_PATH` environment variable,
+  which must point to an existing directory containing a
+  `terragrunt.stack.hcl` file (`~` and `$VAR` are expanded).
 - Several handlers are dual-registered as `Given` and `When` (`add_unit`,
   `integrate`, `disintegrate`, `remove_app`, `remove_unit`), so the same
   phrasing works in either stanza.

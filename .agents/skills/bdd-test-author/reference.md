@@ -216,6 +216,11 @@ Notes:
   file.
 - The stack directory must contain a `terragrunt.stack.hcl` file;
   otherwise the handler raises `FileNotFoundError`.
+- Models registered from a stack are marked **externally managed**:
+  `context.models.destroy()` skips them, and naming one explicitly raises
+  `ExternallyManagedModelError`. They are destroyed only when the stack
+  itself is torn down, so Terragrunt's state stays in sync with the
+  deployment.
 - At session teardown the plugin destroys applied stacks (after model
   teardown) via `terragrunt stack run destroy --non-interactive`.
 
@@ -524,7 +529,7 @@ The essentials:
 | `context.ssh_results` | `stack[str]` — stdout of `When I ssh into ... and I execute ...` |
 | `context.scenario_state` | `dict[str, Any]` — share arbitrary values between steps of a scenario. |
 | `context.wait(ready=lambda ctx: ..., timeout=...)` | Poll until `ready` returns `True` 3× consecutively. Raises `TimeoutError` on timeout. Pass `timeout=<seconds>` to override the global `--juju-bdd-wait-timeout` for a single wait. |
-| `context.models` | `ModelMapping` of models added via `Given I add model ...` or registered from an applied Terragrunt stack. |
+| `context.models` | `ModelMapping` of models added via `Given I add model ...` or registered from an applied Terragrunt stack. Externally managed models (stack-provisioned) are skipped by `context.models.destroy()` and raise `ExternallyManagedModelError` if destroyed by name. |
 | `context.stacks` | `TerragruntStackMapping` of stacks applied via `Given I apply Terragrunt stack ...`. `context.stacks.get_models()` returns the `Juju` harnesses for the models a stack provisions. |
 | `context.default_model` | Set via `Given I switch to model ...` |
 | `assertions.app` / `.model` / `.unit` / `.storage` | Reusable assertion helpers — the same ones backing the built-in checkpoint handlers. |

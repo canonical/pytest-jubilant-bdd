@@ -297,6 +297,7 @@ ASK FIRST if adding a
 |------------|--------------|
 | `AppNotFoundError` | `context.get_app()` failed; app not in `juju status` |
 | `ModelNotFoundError` | Model name not in `context.models` |
+| `ExternallyManagedModelError` | `context.models.destroy()` targeted an externally managed model (for example, provisioned by Terragrunt) |
 | `TerragruntStackNotFoundError` | Stack name not in `context.stacks` |
 | `ControllerNotFoundError` | Controller UUID from stack output not registered with the Juju client |
 | `TooManyDeployedAppsError` | Multiple apps with the same name; tell user to scope by model |
