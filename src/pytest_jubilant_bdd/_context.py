@@ -162,7 +162,7 @@ class Context:
         runtime: Information about the testing context's current runtime environment.
         action_results: Stack that tracks the results of ``juju run``.
         exec_results: Stack that tracks the results of ``juju exec``.
-        scenario_state: Mutable mapping that tracks abitrary values between steps.
+        scenario_state: Mutable mapping that tracks arbitrary values between steps.
         ssh_results: Stack that tracks the results of ``juju ssh``.
         models: Mapping that tracks models in the testing context.
     """
