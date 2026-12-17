@@ -20,6 +20,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from helpers import make_app_without_relation, make_status_json
+from jubilant import Juju
 from jubilant.statustypes import UnitStatus
 from pytest_mock import MockerFixture
 
@@ -79,6 +80,21 @@ class TestContext:
 
         with pytest.raises(WaitError, match=r"Wait error function '.*error' returned `True`"):
             context.wait(ready, error=error)
+
+    def test_get_juju_returns_registered_harness_for_default_model(self) -> None:
+        """Test that ``get_juju()`` returns the registered harness of the default model."""
+        context = Context()
+        harness = Juju(model="dev-controller:foo")
+        context.models.add_external("foo", harness)
+        context.default_model = "foo"
+
+        assert context.get_juju() is harness
+
+    def test_get_juju_without_default_model_returns_unbound_harness(self) -> None:
+        """Test that ``get_juju()`` with no default model returns an unbound harness."""
+        context = Context()
+
+        assert context.get_juju().model is None
 
 
 class TestDetectJujuArch:

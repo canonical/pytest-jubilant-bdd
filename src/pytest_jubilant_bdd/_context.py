@@ -94,19 +94,24 @@ class Context:
 
         Args:
             model:
-                Name of the model that the created harness will operate on.
-                If ``None``, the harness will operate on the current model
-                the CLI client is switched to.
+                Name of the model that the returned harness will operate on.
+                If ``None``, the harness registered for the default model
+                (see :attr:`default_model`) is returned if one is set.
+                If no default model is set, a new harness operating on the
+                current model the CLI client is switched to is returned.
 
         Raises:
             ModelNotFoundError:
                 Raised if a model name is provided, but the model does not
                 exist in the current testing context.
         """
-        if model:
-            return self.models[model]
+        if model is None:
+            model = self._default_model
 
-        return Juju(model=self._default_model)
+        if model is None:
+            return Juju()
+
+        return self.models[model]
 
     def get_app(self, app: str, /, *, model: str | None = None) -> AppStatus:
         """Get an application.

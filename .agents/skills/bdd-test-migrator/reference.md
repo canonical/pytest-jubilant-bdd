@@ -612,7 +612,7 @@ The essentials:
 
 | API | Purpose |
 |-----|---------|
-| `context.get_juju(model=None)` | Per-model `jubilant.Juju` instance. Never construct `Juju()` directly. |
+| `context.get_juju(model=None)` | Per-model `jubilant.Juju` instance. With no model, returns the harness registered for the default model when one is set, keeping any controller prefix and `JUJU_DATA` attached to Terragrunt-provisioned models; otherwise returns an unbound harness for the CLI's current model. Never construct `Juju()` directly. |
 | `context.get_app(app, model=...)` | `AppStatus` from `juju status`. Raises `AppNotFoundError`, `TooManyDeployedAppsError`. |
 | `context.get_apps(*apps, model=...)` | Batch `get_app` — requested apps (or every app) as a dict. |
 | `context.get_unit(unit, model=...)` | `UnitStatus` from `juju status`. |
