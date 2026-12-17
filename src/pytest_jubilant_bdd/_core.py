@@ -28,7 +28,7 @@ from pathlib import Path
 logger = logging.getLogger("pytest-jubilant-bdd")
 
 
-class stack[T]:  # noqa N802
+class stack[T]:  # noqa N801
     """Strict Stack data structure API for tracking completed Juju tasks."""
 
     def __init__(self, iterable: Iterable[T] = ()) -> None:
