@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Track and control Juju primatives in behavior-driven development (BDD) testing contexts."""
+"""Track and control Juju primitives in behavior-driven development (BDD) testing contexts."""
 
 from __future__ import annotations
 
