@@ -18,14 +18,21 @@
 import json
 import os
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import cast
 from unittest.mock import MagicMock
 
 import pytest
 from constants import REUSABLE_GIVEN_STEP_TESTS
-from helpers import make_app_without_relation, make_status_json
+from helpers import (
+    make_app_without_relation,
+    make_controllers_json,
+    make_show_model_json,
+    make_status_json,
+    make_terragrunt_dispatch,
+    make_terragrunt_stack_output,
+)
 from pyfakefs.fake_filesystem import FakeFilesystem
 from pytest_bdd import scenario
 from pytest_mock import MockerFixture
@@ -39,6 +46,7 @@ from pytest_jubilant_bdd._main import (
     add_storage,
     add_unit,
     app_exists,
+    apply_terragrunt_stack,
     consume_offer,
     create_offer,
     deploy_local,
@@ -63,35 +71,6 @@ from pytest_jubilant_bdd._main import (
 
 # ruff: enable[SLF001]
 from pytest_jubilant_bdd.errors import ModelNotFoundError
-
-
-@pytest.fixture(scope="function")
-def fake_charm_file(fs: FakeFilesystem) -> str:
-    """Create a fake ``*.charm`` file on the pyfakefs filesystem."""
-    path = "/tmp/fake.charm"
-    fs.create_file(path, contents="fake charm contents")
-    return path
-
-
-@pytest.fixture(scope="function")
-def slurmctld_charm_path() -> str:
-    """Env var name for the ``slurmctld`` charm path used by ``deploy_local``."""
-    return "SLURMCTLD_CHARM_PATH"
-
-
-@pytest.fixture(scope="function", autouse=True)
-def _set_slurmctld_charm_env(
-    monkeypatch: pytest.MonkeyPatch,
-    slurmctld_charm_path: str,
-    fake_charm_file: str,
-) -> None:
-    """Set ``SLURMCTLD_CHARM_PATH`` for all tests in this module.
-
-    This ensures the ``deploy_local`` step handler can resolve the charm
-    path from the environment variable when ``located at '{path}'`` is
-    omitted from the Gherkin step.
-    """
-    monkeypatch.setenv(slurmctld_charm_path, fake_charm_file)
 
 
 @pytest.fixture(scope="function")
@@ -657,27 +636,36 @@ class TestDeploy:
 class TestDeployLocal:
     """Test the ``deploy_local`` *Given* step handler."""
 
+    CHARM_PATH = "/tmp/fake.charm"
+    ENV_VAR = "SLURMCTLD_CHARM_PATH"
+
+    @pytest.fixture(autouse=True)
+    def _charm_env(self, fs: FakeFilesystem, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Create the fake charm file and set its path environment variable."""
+        fs.create_file(self.CHARM_PATH, contents="fake charm contents")
+        monkeypatch.setenv(self.ENV_VAR, self.CHARM_PATH)
+
     @staticmethod
     @scenario(REUSABLE_GIVEN_STEP_TESTS, "Deploy local")
-    def test_required(mock_subprocess_run: MagicMock, fake_charm_file: str) -> None:
+    def test_required(mock_subprocess_run: MagicMock) -> None:
         """Test ``deploy_local`` with only the required clause."""
         assert mock_subprocess_run.call_args[0][0] == [
             "juju",
             "deploy",
-            fake_charm_file,
+            TestDeployLocal.CHARM_PATH,
             "slurmctld",
         ]
 
     @staticmethod
     @scenario(REUSABLE_GIVEN_STEP_TESTS, "Deploy local with all optionals")
-    def test_with_optionals(mock_subprocess_run: MagicMock, fake_charm_file: str) -> None:
+    def test_with_optionals(mock_subprocess_run: MagicMock) -> None:
         """Test ``deploy_local`` with all optional clauses."""
         assert mock_subprocess_run.call_args[0][0] == [
             "juju",
             "deploy",
             "--model",
             "test",
-            fake_charm_file,
+            TestDeployLocal.CHARM_PATH,
             "controller",
             "--base",
             "ubuntu@24.04",
@@ -702,56 +690,46 @@ class TestDeployLocal:
         ]
 
     def test_raises_when_env_var_missing(
-        self,
-        context: Context,
-        monkeypatch: pytest.MonkeyPatch,
-        slurmctld_charm_path: str,
+        self, context: Context, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """``deploy_local`` raises when ``<APP>_CHARM_PATH`` is not set."""
-        monkeypatch.delenv(slurmctld_charm_path, raising=False)
+        monkeypatch.delenv(self.ENV_VAR, raising=False)
 
         with pytest.raises(
             FileNotFoundError,
-            match=f"Charm not found: environment variable '{slurmctld_charm_path}' is not set.",
+            match=f"Charm not found: environment variable '{self.ENV_VAR}' is not set.",
         ):
             deploy_local(context, "slurmctld", None, None, None, None, 1, None, {}, {}, {})
 
     def test_raises_when_env_var_path_does_not_exist(
-        self,
-        context: Context,
-        monkeypatch: pytest.MonkeyPatch,
-        slurmctld_charm_path: str,
+        self, context: Context, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Test that ``deploy_local`` fails when ``<APP>_CHARM_PATH`` points to a missing file."""
         missing_charm = "/tmp/missing.charm"
-        monkeypatch.setenv(slurmctld_charm_path, missing_charm)
+        monkeypatch.setenv(self.ENV_VAR, missing_charm)
 
         with pytest.raises(
             FileNotFoundError,
             match=(
-                f"Charm not found: environment variable '{slurmctld_charm_path}' "
+                f"Charm not found: environment variable '{self.ENV_VAR}' "
                 f"is set to non-existent path '{re.escape(missing_charm)}'"
             ),
         ):
             deploy_local(context, "slurmctld", None, None, None, None, 1, None, {}, {}, {})
 
     def test_raises_when_env_var_points_to_directory(
-        self,
-        context: Context,
-        fs: FakeFilesystem,
-        monkeypatch: pytest.MonkeyPatch,
-        slurmctld_charm_path: str,
+        self, context: Context, fs: FakeFilesystem, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Test that ``deploy_local`` fials when ``<APP>_CHARM_PATH`` points to a directory."""
+        """Test that ``deploy_local`` fails when ``<APP>_CHARM_PATH`` points to a directory."""
         charm_dir = "/tmp/charm-dir"
         fs.create_dir(charm_dir)
-        monkeypatch.setenv(slurmctld_charm_path, charm_dir)
+        monkeypatch.setenv(self.ENV_VAR, charm_dir)
 
         with pytest.raises(
             IsADirectoryError,
             match=(
                 f"Invalid charm path provided: environment variable "
-                f"'{slurmctld_charm_path}' value '{re.escape(charm_dir)}' "
+                f"'{self.ENV_VAR}' value '{re.escape(charm_dir)}' "
                 f"is set to a directory, not a file"
             ),
         ):
@@ -1540,3 +1518,104 @@ class TestSwitchModel:
         """``switch_model`` raises when the model is not in the context."""
         with pytest.raises(ModelNotFoundError, match="Model 'nonexistent' not found"):
             switch_model(context, "nonexistent")
+
+
+class TestApplyTerragruntStack:
+    """Test the ``apply_terragrunt_stack`` *Given* step handler."""
+
+    STACK_DIR = "/stacks/my-stack"
+    ENV_VAR = "MY_STACK_TERRAGRUNT_STACK_PATH"
+    MODEL_UUID = "6e41fba1-1101-4c27-8b89-2963e8942577"
+
+    @pytest.fixture(autouse=True)
+    def _stack_env(self, fs: FakeFilesystem, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Create the fake stack directory and set its path environment variable."""
+        fs.create_dir(self.STACK_DIR)
+        fs.create_file(f"{self.STACK_DIR}/terragrunt.stack.hcl")
+        monkeypatch.setenv(self.ENV_VAR, self.STACK_DIR)
+
+    @pytest.fixture(autouse=True)
+    def _reset_stacks(self, context: Context) -> Iterator[None]:
+        """Clear session-scoped Terragrunt state before and after each test."""
+        context.stacks._data.clear()  # noqa: SLF001
+        context.models._data.pop("test-model", None)  # noqa: SLF001
+        yield
+        context.stacks._data.clear()  # noqa: SLF001
+        context.models._data.pop("test-model", None)  # noqa: SLF001
+
+    @pytest.fixture(autouse=True)
+    def _mock_terragrunt(self, mock_subprocess_run: MagicMock) -> None:
+        """Route mocked subprocess calls between terragrunt and juju commands."""
+        mock_subprocess_run.side_effect = make_terragrunt_dispatch(
+            {self.STACK_DIR: make_terragrunt_stack_output(controller=False)},
+            controllers=make_controllers_json(),
+            show_model=make_show_model_json("test-model", self.MODEL_UUID),
+        )
+
+    @staticmethod
+    @scenario(REUSABLE_GIVEN_STEP_TESTS, "Apply Terragrunt stack")
+    def test_required(context: Context, mock_subprocess_run: MagicMock) -> None:
+        """Test ``apply_terragrunt_stack`` with only the required clause."""
+        assert "my-stack" in context.stacks
+        apply_calls = [
+            call
+            for call in mock_subprocess_run.call_args_list
+            if call.args[0][:4] == ["terragrunt", "stack", "run", "apply"]
+        ]
+        assert len(apply_calls) == 1
+        assert apply_calls[0].args[0] == [
+            "terragrunt",
+            "stack",
+            "run",
+            "apply",
+            "--non-interactive",
+            f"--working-dir={TestApplyTerragruntStack.STACK_DIR}",
+        ]
+        # The stack's model is registered in the testing context through
+        # `ModelMapping.add_external`, proving the `get_models` loop ran.
+        assert "test-model" in context.models
+
+    @staticmethod
+    @scenario(REUSABLE_GIVEN_STEP_TESTS, "Apply Terragrunt stack from directory")
+    def test_with_optionals(context: Context) -> None:
+        """Test ``apply_terragrunt_stack`` with the optional path clause."""
+        assert "my-stack" in context.stacks
+        assert context.stacks["my-stack"] == Path(TestApplyTerragruntStack.STACK_DIR)
+
+    def test_raises_when_env_var_missing(
+        self, context: Context, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """``apply_terragrunt_stack`` raises when the stack path env var is not set."""
+        monkeypatch.delenv(self.ENV_VAR, raising=False)
+
+        with pytest.raises(
+            FileNotFoundError, match=f"environment variable '{self.ENV_VAR}' is not set"
+        ):
+            apply_terragrunt_stack(context, "my-stack", None)
+
+    def test_raises_when_env_var_path_does_not_exist(
+        self, context: Context, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """``apply_terragrunt_stack`` raises when the env var points to a missing path."""
+        missing_stack = "/stacks/missing-stack"
+        monkeypatch.setenv(self.ENV_VAR, missing_stack)
+
+        with pytest.raises(
+            FileNotFoundError,
+            match=(
+                f"environment variable '{self.ENV_VAR}' "
+                f"is set to non-existent path '{re.escape(missing_stack)}'"
+            ),
+        ):
+            apply_terragrunt_stack(context, "my-stack", None)
+
+    def test_raises_when_env_var_points_to_file(
+        self, context: Context, monkeypatch: pytest.MonkeyPatch, fs: FakeFilesystem
+    ) -> None:
+        """``apply_terragrunt_stack`` raises when the env var points to a file."""
+        stack_file = "/stacks/not-a-stack.hcl"
+        fs.create_file(stack_file)
+        monkeypatch.setenv(self.ENV_VAR, stack_file)
+
+        with pytest.raises(NotADirectoryError, match="is set to a file, not a directory"):
+            apply_terragrunt_stack(context, "my-stack", None)

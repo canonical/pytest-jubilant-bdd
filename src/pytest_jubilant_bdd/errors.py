@@ -19,8 +19,20 @@ class AppNotFoundError(Exception):
     """Error raised if an application is not found."""
 
 
+class ControllerNotFoundError(Exception):
+    """Error raised if a Juju controller is not found."""
+
+
+class ExternallyManagedModelError(Exception):
+    """Error raised if a modification is attempted on an externally manged model."""
+
+
 class ModelNotFoundError(Exception):
     """Error raised if model is not found."""
+
+
+class TerragruntStackNotFoundError(Exception):
+    """Error raised if a Terragrunt stack is not found."""
 
 
 class TooManyDeployedAppsError(Exception):

@@ -27,88 +27,10 @@ from pytest_mock import MockerFixture
 from pytest_jubilant_bdd import Context
 
 # ruff: disable[SLF001]
-from pytest_jubilant_bdd._context import ModelMapping, _detect_juju_arch, stack
+from pytest_jubilant_bdd._context import _detect_juju_arch
 
 # ruff: enable[SLF001]
 from pytest_jubilant_bdd.errors import WaitError
-
-
-class TestStack:
-    """Test the ``stack`` data structure."""
-
-    def test_raises_when_popping_empty_stack(self) -> None:
-        """Test that ``stack.pop`` raises ``IndexError`` on an empty stack."""
-        stack_int = stack[int]()
-
-        with pytest.raises(IndexError, match="Pop from an empty stack"):
-            stack_int.pop()
-
-    def test_raises_when_peeking_empty_stack(self) -> None:
-        """Test that ``stack.peek`` raises ``IndexError`` on an empty stack."""
-        stack_int = stack[int]()
-
-        with pytest.raises(IndexError, match="Peek from an empty stack"):
-            stack_int.peek()
-
-
-class TestModelMapping:
-    """Test the ``ModelMapping`` class."""
-
-    def test_len(self, mock_subprocess_run: MagicMock) -> None:
-        """Test that ``len()`` returns the number of tracked models."""
-        mapping = ModelMapping()
-        assert len(mapping) == 0
-
-        mapping.add("m1")
-        mapping.add("m2")
-
-        assert len(mapping) == 2
-
-    @pytest.mark.parametrize(
-        "key",
-        [
-            pytest.param(1, id="int"),
-            pytest.param(None, id="none"),
-            pytest.param(("m1",), id="tuple"),
-            pytest.param(3.14, id="float"),
-        ],
-    )
-    def test_contains_non_string_key(self, key: object) -> None:
-        """Test that ``__contains__`` returns ``False`` for a non-string key."""
-        assert key not in ModelMapping()
-
-    @pytest.mark.parametrize(
-        ("models_to_destroy", "kwargs"),
-        [
-            pytest.param(("m1",), {}, id="explicit-names"),
-            pytest.param((), {}, id="all-models"),
-            pytest.param(
-                ("m1", "m2"),
-                {"force": True, "destroy_storage": True},
-                id="with-kwargs",
-            ),
-        ],
-    )
-    def test_destroy(
-        self,
-        mocker: MockerFixture,
-        mock_subprocess_run: MagicMock,
-        models_to_destroy: tuple[str, ...],
-        kwargs: dict[str, bool],
-    ) -> None:
-        """Test that ``destroy`` calls ``Juju.destroy_model`` for each requested model."""
-        mock_destroy_model = mocker.patch.object(Juju, "destroy_model")
-        mapping = ModelMapping()
-        mapping.add("m1")
-        mapping.add("m2")
-
-        mapping.destroy(*models_to_destroy, **kwargs)
-
-        expected_models = list(models_to_destroy) or ["m1", "m2"]
-        actual_models = [call.args[0] for call in mock_destroy_model.call_args_list]
-        assert actual_models == expected_models
-        for call in mock_destroy_model.call_args_list:
-            assert call.kwargs == kwargs
 
 
 class TestContext:
@@ -158,6 +80,21 @@ class TestContext:
 
         with pytest.raises(WaitError, match=r"Wait error function '.*error' returned `True`"):
             context.wait(ready, error=error)
+
+    def test_get_juju_returns_registered_harness_for_default_model(self) -> None:
+        """Test that ``get_juju()`` returns the registered harness of the default model."""
+        context = Context()
+        harness = Juju(model="dev-controller:foo")
+        context.models.add_external("foo", harness)
+        context.default_model = "foo"
+
+        assert context.get_juju() is harness
+
+    def test_get_juju_without_default_model_returns_unbound_harness(self) -> None:
+        """Test that ``get_juju()`` with no default model returns an unbound harness."""
+        context = Context()
+
+        assert context.get_juju().model is None
 
 
 class TestDetectJujuArch:

@@ -297,19 +297,32 @@ ASK FIRST if adding a
 |------------|--------------|
 | `AppNotFoundError` | `context.get_app()` failed; app not in `juju status` |
 | `ModelNotFoundError` | Model name not in `context.models` |
+| `ExternallyManagedModelError` | `context.models.destroy()` targeted an externally managed model (for example, provisioned by Terragrunt) |
+| `TerragruntStackNotFoundError` | Stack name not in `context.stacks` |
+| `ControllerNotFoundError` | Controller UUID from stack output not registered with the Juju client |
 | `TooManyDeployedAppsError` | Multiple apps with the same name; tell user to scope by model |
 | `AssertionError` (built-in) | Verification-style Given steps (`is_deployed`, `is_integrated`, `model_exists`) |
 
-When wrapping a `KeyError` or `OSError`, use `raise … from None` to keep the traceback readable:
+When wrapping a `KeyError` or `OSError`, use `raise … from None` to keep the traceback readable. When several things can go wrong, give each cause its own `except` branch with a specific message (see `deploy_local` and `apply_terragrunt_stack`):
 
 ```python
 try:
-    path = Path(os.environ[env_var])
+    path = cast(Path, make_file(os.environ[env_var]))
 except KeyError:
     raise FileNotFoundError(
-        f"App not found: environment variable '{env_var}' is not set. "
+        f"Charm not found: environment variable '{env_var}' is not set. "
         f"Either set the environment variable '{env_var}' to the path of "
         f"the local '*.charm' file, or provide a path in the Gherkin step …"
+    ) from None
+except FileNotFoundError:
+    raise FileNotFoundError(
+        f"Charm not found: environment variable '{env_var}' is set to "
+        f"non-existent path '{os.environ[env_var]}'"
+    ) from None
+except IsADirectoryError:
+    raise IsADirectoryError(
+        f"Invalid charm path provided: environment variable '{env_var}' value "
+        f"'{os.environ[env_var]}' is set to a directory, not a file"
     ) from None
 ```
 
@@ -320,9 +333,13 @@ Do **not** bury error handling in one-liners or ternary expressions:
 if path is None:
     env_var = app.upper().replace("-", "_") + "_CHARM_PATH"
     try:
-        path = Path(os.environ[env_var])
+        path = cast(Path, make_file(os.environ[env_var]))
     except KeyError:
         raise FileNotFoundError(...) from None
+    except FileNotFoundError:
+        raise FileNotFoundError(...) from None
+    except IsADirectoryError:
+        raise IsADirectoryError(...) from None
 
 # Bad: buried
 path = Path(os.environ[env_var]) if env_var in os.environ else None
@@ -382,8 +399,11 @@ Key details:
 - Juju commands still go through `jubilant` (`juju.cli(...)`,
   `juju.run(...)`, ...) on the `Juju` instance from
   `context.get_juju()`.
+- For a handler dedicated to one external tool, build a module-level
+  partial instead of repeating the root command:
+  `terragrunt = partial(cli, "terragrunt")` (see `_terragrunt.py`).
 
-Reference handler: `pack_charm`.
+Reference handlers: `pack_charm`, `apply_terragrunt_stack`.
 
 ### Accessing application state
 

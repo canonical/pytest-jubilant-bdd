@@ -12,17 +12,19 @@ Write unit tests for the reusable Gherkin step handlers defined in `src/pytest_j
 
 1. **Read the step handler** — Identify the handler function in `src/pytest_jubilant_bdd/_main.py`. Note whether it uses `parsers.parse`, `flexible`, or `parsers.re` for pattern matching. If it uses `flexible`, note the optional clauses and any `%...%` blocks.
 
-2. **Read the existing test file** — If a test file exists for the step type (for example, `test_given_steps.py`, `test_when_steps.py`, `test_then_steps.py`), read it to understand the existing patterns, fixtures, and conventions.
+2. **Read the existing test file** — If a test file exists for the step type (for example, `test_given_steps.py`, `test_when_steps.py`, `test_then_steps.py`), read it to understand the existing patterns, fixtures, and conventions. Non-handler modules have their own test files: `test_core.py`, `test_juju.py`, and `test_terragrunt.py`.
 
 3. **Read supporting source** — Understand the handler's dependencies:
    - `_main.py` — `Context` fixture (session-scoped), the `pytest_bdd_before_step` hook (runtime step-text substitution), and all step handlers. Note: `Context` is publicly exported from `pytest_jubilant_bdd`; use `from pytest_jubilant_bdd import Context`.
-   - `_context.py` — `Context` object, `ModelMapping`, `RuntimeInfo`, `stack` class. Know the public API: `context.models`, `context.get_juju()`, `context.get_app()`, `context.wait()`, `context.action_results`, `context.exec_results`, `context.runtime`.
-   - `_core.py` — `cli` function for running host commands (for example `charmcraft pack`) with output streamed to the user's console by default; `cli` is publicly exported from `pytest_jubilant_bdd`.
+   - `_context.py` — `Context` object and `RuntimeInfo`. Know the public API: `context.models`, `context.stacks`, `context.get_juju()`, `context.get_app()`, `context.wait()`, `context.action_results`, `context.exec_results`, `context.runtime`.
+   - `_core.py` — `cli` function for running host commands (for example `charmcraft pack`) with output streamed to the user's console by default; `cli` is publicly exported from `pytest_jubilant_bdd`. Also defines the `stack` class (LIFO result stacks) and the `patch_env` context manager for temporarily patching environment variables.
+   - `_juju.py` — `ModelMapping` (`add`, `add_external`, `destroy`) with externally-managed model tracking: `destroy` skips externally managed models when destroying all and raises `ExternallyManagedModelError` when one is named explicitly. Also controller dataclasses parsed from `juju controllers`/`juju show-controller` JSON (`ControllerInfo`, `ControllerSet`, ...), and `attach_juju_data` for pointing a `Juju` harness at a specific `JUJU_DATA` directory.
+   - `_terragrunt.py` — `TerragruntStackMapping` (`apply`, `destroy`, `get_models`) and the `terragrunt` CLI partial built on `cli`.
    - `_parsers.py` — `flexible` parser, `StepTemplate` runtime substitution,  `make_list`, `make_dict`, `make_file`, `make_dir`, `make_path` converters, `%...%` block syntax.
    - `_assertions.py` — `assertions.app`, `assertions.model`, `assertions.unit` assertion classes.
    - `_constants.py` — `AgentStatus`, `WorkloadStatus`, `SupportedArchitectures`, flag names, status capture group patterns.
-    - `errors.py` — Custom exception classes (`AppNotFoundError`, `ModelNotFoundError`, `TooManyDeployedAppsError`, `WaitError`).
-   - `tests/unit/helpers.py` — Mock data builders: `make_status_json`, `make_app_with_relation`, `make_app_without_relation`, `make_task_json`.
+    - `errors.py` — Custom exception classes (`AppNotFoundError`, `ControllerNotFoundError`, `ExternallyManagedModelError`, `ModelNotFoundError`, `TerragruntStackNotFoundError`, `TooManyDeployedAppsError`, `WaitError`).
+   - `tests/unit/helpers.py` — Mock data builders: `make_status_json`, `make_app_with_relation`, `make_app_without_relation`, `make_task_json`, `make_controller_info_json`, `make_controllers_json`, `make_show_model_json`, `make_terragrunt_stack_output`, `make_terragrunt_dispatch`.
    - `tests/unit/constants.py` — Path constants only: `REUSABLE_GIVEN_STEP_TESTS`, `REUSABLE_WHEN_STEP_TESTS`, `REUSABLE_THEN_STEP_TESTS`.
    - `tests/unit/conftest.py` — Shared fixtures: `mock_subprocess_run`, `mock_status_json`.
 
@@ -180,14 +182,34 @@ Error paths are tested by calling the handler function directly (not via `@scena
 
 ```python
 def test_raises_when_env_var_missing(
-    self, context: Context, monkeypatch: pytest.MonkeyPatch, ...
+    self, context: Context, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """``deploy_local`` raises when ``<APP>_CHARM_PATH`` is not set. """
+    """``deploy_local`` raises when ``<APP>_CHARM_PATH`` is not set."""
     monkeypatch.delenv("SLURMCTLD_CHARM_PATH", raising=False)
 
-    with pytest.raises(ModelNotFoundError, match="Model 'nonexistent' not found"):
-        add_unit(context, 3, "slurmctld", "nonexistent")
+    with pytest.raises(
+        FileNotFoundError,
+        match="Charm not found: environment variable 'SLURMCTLD_CHARM_PATH' is not set.",
+    ):
+        deploy_local(context, "slurmctld", None, None, None, None, 1, None, {}, {}, {})
 ```
+
+When a handler validates an environment variable through several
+`except` branches (for example `deploy_local`'s `<APP>_CHARM_PATH`
+checks or `apply_terragrunt_stack`'s `<NAME>_TERRAGRUNT_STACK_PATH`
+checks), write one direct-call test per branch:
+
+- Unset variable → `FileNotFoundError` with the "is not set" message
+  (`monkeypatch.delenv(..., raising=False)`).
+- Variable set to a non-existent path → `FileNotFoundError` with the
+  "is set to non-existent path" message (`monkeypatch.setenv`).
+- Variable set to the wrong node type → `IsADirectoryError` (charms,
+  validated by `make_file`) or `NotADirectoryError` (Terragrunt stacks,
+  validated by `make_dir`). Create the fake node with the `fs` fixture
+  (`fs.create_dir` / `fs.create_file`) before `monkeypatch.setenv`.
+
+Use `re.escape` on interpolated path values inside `match=` so regex
+special characters in paths do not break the assertion.
 
 ## Testing `juju status`-based handlers
 
