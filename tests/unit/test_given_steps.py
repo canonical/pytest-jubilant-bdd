@@ -742,7 +742,7 @@ class TestDeployLocal:
         monkeypatch: pytest.MonkeyPatch,
         slurmctld_charm_path: str,
     ) -> None:
-        """Test that ``deploy_local`` fials when ``<APP>_CHARM_PATH`` points to a directory."""
+        """Test that ``deploy_local`` fails when ``<APP>_CHARM_PATH`` points to a directory."""
         charm_dir = "/tmp/charm-dir"
         fs.create_dir(charm_dir)
         monkeypatch.setenv(slurmctld_charm_path, charm_dir)
