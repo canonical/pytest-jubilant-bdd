@@ -89,6 +89,7 @@ fmt: lock
 
 # Check files against style standards
 lint: lock
+    {{uv_run}} codespell --skip uv.lock
     {{uv_run}} ruff check
 
 # Perform type checking
